@@ -29,6 +29,13 @@ def test_invalid_sequence_indexes_are_missing(path: str) -> None:
         resolve_value({"items": ("first",)}, path)
 
 
+def test_oversized_sequence_index_is_missing() -> None:
+    path = "items." + "9" * 5_000
+
+    with pytest.raises(MissingValue):
+        resolve_value({"items": ("first",)}, path)
+
+
 def test_empty_path_returns_the_root_value() -> None:
     data = {"value": 1}
 

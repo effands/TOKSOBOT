@@ -479,6 +479,23 @@ Fresh post-hardening verification:
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 - `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
 
+The independent milestone review then found two remaining input-boundary cases. Action references
+were resolved against the complete durable map, so `$` and `$_engine` could expose claims even though
+`ActionContext.variables` was filtered. References now resolve against one shared user projection;
+root `$` remains useful but contains only user data, while reserved paths fail before handler
+invocation. The same review found Python's integer-string safety limit could raise on a numeric path
+segment longer than 4,300 digits. Value resolution now normalizes that conversion failure to
+`MissingValue`; public runner regressions cover both condition routing and action-input failure
+durability.
+
+Fresh post-independent-review verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `293 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
+
 The second re-review traced the same invariant through later public mutation APIs: a caller could
 create a safe run and then redirect `checkpoint()` or `transition_with_event()` to an unrelated
 cycle. A shared iterative reachability helper now guards every repository operation that changes

@@ -115,6 +115,32 @@ async def test_condition_routes_from_durable_variables_without_expected_value_in
 
 
 @pytest.mark.asyncio
+async def test_oversized_condition_sequence_index_routes_as_missing(tmp_path: Path) -> None:
+    workflow = WorkflowDefinition(
+        workflow_id="large-index",
+        name="Large index",
+        version=1,
+        entry_node="check",
+        nodes={
+            "check": ConditionNode(
+                id="check",
+                condition=Condition("items." + "9" * 5_000, "exists"),
+                when_true="found",
+                when_false="missing",
+            ),
+            "found": EndNode(id="found"),
+            "missing": EndNode(id="missing"),
+        },
+    )
+    repository = _repository(tmp_path / "workflow.db", workflow, {"items": ["first"]})
+
+    run = await WorkflowRunner(repository, ActionRegistry()).resume("run")
+
+    assert run.status is RunStatus.COMPLETED
+    assert run.current_node == "missing"
+
+
+@pytest.mark.asyncio
 async def test_loop_processes_three_items_once_and_reopens_after_step_pause(
     tmp_path: Path,
 ) -> None:

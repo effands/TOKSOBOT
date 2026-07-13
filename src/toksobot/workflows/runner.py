@@ -173,7 +173,8 @@ class WorkflowRunner:
                 variables=_action_variables(run, node.id, attempt, claim_id),
             )
             try:
-                inputs = _resolve_inputs(node.inputs, run.variables)
+                user_variables = _user_variables(run.variables)
+                inputs = _resolve_inputs(node.inputs, user_variables)
                 try:
                     handler = self._registry.resolve(node.action_type)
                 except KeyError as error:
@@ -182,7 +183,7 @@ class WorkflowRunner:
                     run_id=run.run_id,
                     workflow_id=run.workflow_id,
                     workflow_version=run.workflow_version,
-                    variables=_user_variables(run.variables),
+                    variables=user_variables,
                 )
                 async with asyncio.timeout(node.timeout_seconds):
                     result = await handler.execute(context, inputs)

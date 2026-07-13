@@ -29,6 +29,8 @@ New runs are also constrained to the pinned template entry node, and control val
 for deep generated graphs.
 Checkpoint and atomic state/event mutations reject any target node that is not reachable from that
 same pinned entry.
+Action input references cannot read the reserved engine projection, and oversized numeric path
+indexes resolve deterministically without stranding a running workflow.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 

@@ -68,7 +68,7 @@ def resolve_value(data: Any, path: str) -> Any:
         ):
             try:
                 current = current[int(part)]
-            except IndexError as error:
+            except (IndexError, ValueError) as error:
                 raise MissingValue(path) from error
             continue
         raise MissingValue(path)

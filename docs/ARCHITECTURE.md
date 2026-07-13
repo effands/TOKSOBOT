@@ -60,6 +60,10 @@ into unrelated unreachable graph fragments. Control-graph validation uses iterat
 large generated templates do not depend on Python's recursion limit.
 The same entry reachability invariant is enforced transactionally by every repository API that can
 change `current_node`; status-only and event-only mutations cannot redirect execution.
+Action input references resolve against the same filtered user-variable projection as action
+contexts, so `$` contains no engine state and `_engine`-prefixed paths resolve as missing. Oversized
+numeric sequence indexes are also classified as missing values rather than escaping as raw integer
+conversion errors.
 
 ## Device modules and boundaries
 

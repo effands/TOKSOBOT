@@ -78,6 +78,63 @@ def make_run(
 
 
 @pytest.mark.asyncio
+async def test_root_input_reference_exposes_only_user_variables(tmp_path: Path) -> None:
+    captured: list[Mapping[str, FrozenJsonValue]] = []
+
+    class CaptureAction:
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            value = inputs["value"]
+            assert isinstance(value, Mapping)
+            captured.append(value)
+            return ActionResult()
+
+    node = ActionNode(
+        id="work", action_type="capture", next_node="end", inputs={"value": "$"}
+    )
+    repository = make_run(tmp_path, node, variables={"public": "visible"})
+    registry = ActionRegistry()
+    registry.register("capture", CaptureAction())
+
+    run = await WorkflowRunner(repository, registry).resume("run")
+
+    assert run.status is RunStatus.COMPLETED
+    assert [dict(value) for value in captured] == [{"public": "visible"}]
+
+
+@pytest.mark.parametrize("reference", ["$_engine", "$_engine_secret"])
+@pytest.mark.asyncio
+async def test_reserved_engine_input_reference_never_reaches_handler(
+    tmp_path: Path, reference: str
+) -> None:
+    calls = 0
+
+    class CaptureAction:
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            nonlocal calls
+            calls += 1
+            return ActionResult()
+
+    node = ActionNode(
+        id="work", action_type="capture", next_node="end", inputs={"value": reference}
+    )
+    repository = make_run(tmp_path, node, variables={"public": "visible"})
+    registry = ActionRegistry()
+    registry.register("capture", CaptureAction())
+
+    run = await WorkflowRunner(repository, registry).resume("run")
+
+    assert run.status is RunStatus.FAILED
+    assert calls == 0
+    failure = repository.list_events("run")[-1]
+    assert failure.payload["message"] == "required input was not found"
+    assert "_engine" not in repr(failure.payload)
+
+
+@pytest.mark.asyncio
 async def test_runner_retries_checkpoints_and_completes(tmp_path: Path) -> None:
     node = ActionNode(
         id="work",
@@ -236,6 +293,28 @@ async def test_invocation_boundary_failures_are_durable(
     assert failed.payload["message"] == message
     if isinstance(handler, FlakyAction) and inputs:
         assert handler.attempts == 0
+
+
+@pytest.mark.asyncio
+async def test_oversized_action_input_index_is_durable_missing_value(tmp_path: Path) -> None:
+    action = FlakyAction()
+    node = ActionNode(
+        id="work",
+        action_type="test.flaky",
+        next_node="end",
+        inputs={"x": "$items." + "9" * 5_000},
+    )
+    repository = make_run(tmp_path, node, variables={"items": ["first"]})
+    registry = ActionRegistry()
+    registry.register("test.flaky", action)
+
+    run = await WorkflowRunner(repository, registry).resume("run")
+
+    assert run.status is RunStatus.FAILED
+    assert action.attempts == 0
+    failure = repository.list_events("run")[-1]
+    assert failure.payload["error_type"] == "MissingValue"
+    assert failure.payload["message"] == "required input was not found"
 
 
 @pytest.mark.asyncio
