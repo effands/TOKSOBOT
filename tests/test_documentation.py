@@ -115,7 +115,8 @@ def test_project_status_points_next_ai_to_milestone_three() -> None:
     assert "Milestone 3" in next_milestone
     assert "Android inspector/selector/recorder" in next_milestone
     assert "awaits its own approved implementation plan" in next_milestone
-    assert "The current planned milestone is the framework-independent workflow engine" not in content
+    stale_handoff = "The current planned milestone is the framework-independent workflow engine"
+    assert stale_handoff not in content
 
 
 def test_workflow_handoff_documents_schema_and_limitations() -> None:

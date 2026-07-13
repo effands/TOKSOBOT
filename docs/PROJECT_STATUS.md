@@ -21,6 +21,11 @@ grammar supports escaped dots/backslashes. Events and errors persist no secrets 
 There is no visual builder, no recorder, no Android actions, no Google Flow actions, no TikTok
 actions, and no multi-device scheduler.
 
+Final quality-review hardening rejects reachable unbounded control cycles, protects the full
+`_engine` prefix at run creation and action-context projection, explicitly closes SQLite handles on
+all paths, and converts retry-schedule overflow into a privacy-safe durable failure with no in-flight
+claim left behind.
+
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
 ## Verified milestone scope

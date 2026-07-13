@@ -86,6 +86,17 @@ def test_definition_round_trip_preserves_every_field_and_versions(tmp_path: Path
     assert repository.get_definition("wf-1", 2).version == 2
 
 
+@pytest.mark.parametrize("reserved_key", ["_engine", "_engine_secret", "_engine2"])
+def test_create_run_rejects_reserved_engine_variable_prefix(
+    tmp_path: Path, reserved_key: str
+) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+
+    with pytest.raises(ValueError, match="reserved"):
+        repository.create_run("run", "wf-1", 1, "start", {reserved_key: "forged"})
+
+
 @pytest.mark.parametrize("bad_path", ["bad..path", "bad\\q", "bad\\"])
 def test_save_preflights_paths_before_inserting(tmp_path: Path, bad_path: str) -> None:
     repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
@@ -529,3 +540,35 @@ def test_connection_is_closed_when_pragma_setup_fails(
     with pytest.raises(sqlite3.OperationalError, match="setup failed"):
         SQLiteWorkflowRepository(tmp_path / "workflow.db")
     assert connection.close_calls == 1
+
+
+def test_successful_repository_operation_closes_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    real_connection = sqlite3.connect(tmp_path / "workflow.db")
+
+    class TrackingConnection:
+        def __init__(self) -> None:
+            self.close_calls = 0
+
+        def __getattr__(self, name: str):  # type: ignore[no-untyped-def]
+            return getattr(real_connection, name)
+
+        def __enter__(self) -> "TrackingConnection":
+            real_connection.__enter__()
+            return self
+
+        def __exit__(self, *args: object) -> object:
+            return real_connection.__exit__(*args)
+
+        def close(self) -> None:
+            self.close_calls += 1
+            real_connection.close()
+
+    tracked = TrackingConnection()
+    monkeypatch.setattr(repository, "_connect", lambda: tracked)
+
+    assert repository.get_definition("wf-1", 1) == example_workflow()
+    assert tracked.close_calls == 1

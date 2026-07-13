@@ -128,3 +128,27 @@ def test_unreachable_nodes_are_not_rejected_in_task_three() -> None:
     )
 
     validate_workflow(workflow)
+
+
+def test_reachable_condition_self_cycle_is_rejected() -> None:
+    workflow = WorkflowDefinition(
+        workflow_id="cycle",
+        name="Cycle",
+        version=1,
+        entry_node="check",
+        nodes={
+            "check": ConditionNode(
+                id="check",
+                condition=Condition("approved", "equals", True),
+                when_true="check",
+                when_false="end",
+            ),
+            "end": EndNode(id="end"),
+        },
+    )
+
+    with pytest.raises(WorkflowValidationError) as caught:
+        validate_workflow(workflow)
+
+    expected = "workflow entry path contains a control-flow cycle at node 'check'"
+    assert expected in caught.value.errors

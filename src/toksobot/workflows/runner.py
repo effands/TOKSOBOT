@@ -208,15 +208,23 @@ class WorkflowRunner:
                     if attempt >= node.retry.max_attempts
                     else RunStatus.RUNNING
                 )
+                error_type = _error_type(error)
+                error_message = _error_message(error)
                 retry_not_before = None
                 if status is RunStatus.RUNNING:
-                    delay = (
-                        node.retry.delay_seconds
-                        * node.retry.backoff_multiplier ** (attempt - 1)
-                    )
-                    retry_not_before = self._clock() + delay
-                    if not math.isfinite(retry_not_before):
-                        raise ValueError("retry deadline must be finite") from None
+                    try:
+                        delay = (
+                            node.retry.delay_seconds
+                            * node.retry.backoff_multiplier ** (attempt - 1)
+                        )
+                        retry_not_before = self._clock() + delay
+                    except OverflowError:
+                        retry_not_before = None
+                    if retry_not_before is None or not math.isfinite(retry_not_before):
+                        status = RunStatus.FAILED
+                        retry_not_before = None
+                        error_type = "RetrySchedule"
+                        error_message = "action retry schedule is invalid"
                 run = self._transition(
                     run,
                     status,
@@ -224,8 +232,8 @@ class WorkflowRunner:
                     {
                         "node": node.id,
                         "attempt": attempt,
-                        "error_type": _error_type(error),
-                        "message": _error_message(error),
+                        "error_type": error_type,
+                        "message": error_message,
                         **execution_identity,
                     },
                     variables=_action_variables(
@@ -351,7 +359,9 @@ def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonV
 
 
 def _user_variables(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonValue]:
-    return _freeze_mapping({key: value for key, value in values.items() if key != "_engine"})
+    return _freeze_mapping(
+        {key: value for key, value in values.items() if not key.startswith("_engine")}
+    )
 
 
 def _loop_execution_identity(run: WorkflowRun) -> dict[str, JsonValue]:

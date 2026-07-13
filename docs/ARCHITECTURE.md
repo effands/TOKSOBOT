@@ -51,6 +51,10 @@ claim enters review rather than replaying a potentially completed side effect. M
 atomically update status/checkpoint and append an ordered event. Events expose categorical failures,
 not raw exception/input text; secrets must never be placed in events or errors. Loop counts and
 iteration identities are bounded and durable, while item values stay out of lifecycle payloads.
+Reachable top-level control-flow cycles are rejected; only validated bounded loop bodies may cycle
+back to their controller. Initial user variables reject every `_engine`-prefixed key, action contexts
+filter the same prefix defensively, invalid retry deadlines fail durably while clearing the claim,
+and every SQLite operation explicitly closes its connection after commit or rollback.
 
 ## Device modules and boundaries
 

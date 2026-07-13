@@ -452,3 +452,29 @@ Fresh milestone verification:
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 - `python -m pip wheel . --no-deps --wheel-dir dist` - built
   `toksobot-0.2.0-py3-none-any.whl` successfully.
+
+### Final quality-review hardening
+
+The milestone review reproduced four boundary defects before integration. A reachable condition
+cycle could bypass the bounded-loop contract and spin through synchronous SQLite transitions;
+initial variables accepted `_engine`-prefixed state; successful repository calls depended on Python
+garbage collection to close SQLite handles; and an extreme finite retry policy could overflow its
+deadline after a claim and leave the attempt in flight. Regression tests were observed failing for
+each defect before implementation changes.
+
+Validation now rejects reachable top-level control cycles while preserving deliberately supported
+bounded loop-controller cycles and the earlier decision to tolerate unrelated unreachable nodes.
+Run creation rejects the full reserved `_engine` prefix and action-context projection filters it
+defensively. A repository-owned context manager now commits or rolls back and always closes each
+SQLite connection. Invalid retry schedules atomically fail with categorical diagnostics and clear
+the durable claim instead of raising out of the runner. The review also corrected the documentation
+lint regression.
+
+Fresh post-hardening verification:
+
+- `python -m pip install -e ".[dev]"` - installed `toksobot 0.2.0` successfully.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `283 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.

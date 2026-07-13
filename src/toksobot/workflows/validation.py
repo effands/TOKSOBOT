@@ -83,5 +83,37 @@ def validate_workflow(workflow: WorkflowDefinition) -> None:
             errors.append(f"loop '{loop.id}' body overlaps another loop body")
         claimed_body_nodes.update(body_nodes)
 
+    if not errors:
+        visiting: set[str] = set()
+        visited: dict[str, bool] = {}
+        cycle_nodes: set[str] = set()
+
+        def reaches_end(node_id: str) -> bool:
+            if node_id in visiting:
+                cycle_nodes.add(node_id)
+                return False
+            if node_id in visited:
+                return visited[node_id]
+            node = workflow.nodes[node_id]
+            if isinstance(node, EndNode):
+                visited[node_id] = True
+                return True
+            if node_id in claimed_body_nodes:
+                visited[node_id] = False
+                return False
+            visiting.add(node_id)
+            routes = (node.next_node,) if isinstance(node, LoopNode) else _routes(node)
+            route_results = [reaches_end(target) for target in routes]
+            result = any(route_results)
+            visiting.remove(node_id)
+            visited[node_id] = result
+            return result
+
+        entry_reaches_end = reaches_end(workflow.entry_node)
+        for node_id in sorted(cycle_nodes):
+            errors.append(f"workflow entry path contains a control-flow cycle at node '{node_id}'")
+        if not entry_reaches_end:
+            errors.append("workflow entry node does not reach an end node")
+
     if errors:
         raise WorkflowValidationError(tuple(errors))

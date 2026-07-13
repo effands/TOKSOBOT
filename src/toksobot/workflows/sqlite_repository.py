@@ -1,6 +1,7 @@
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -288,6 +289,13 @@ def _validate_transition(current: RunStatus, target: RunStatus) -> None:
 _RUN_COLUMNS = "workflow_id,workflow_version,current_node,status,variables_json,updated_at,revision"
 
 
+def _initial_variables(value: object) -> Mapping[str, JsonValue]:
+    frozen = _mapping(value, "variables")
+    if any(key.startswith("_engine") for key in frozen):
+        raise ValueError("variables keys starting with '_engine' are reserved")
+    return frozen
+
+
 def _run_from_row(run_id: str, row: tuple[Any, ...]) -> WorkflowRun:
     try:
         return WorkflowRun(
@@ -311,7 +319,7 @@ class SQLiteWorkflowRepository:
         self._initialize_schema()
 
     def _initialize_schema(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == DATABASE_SCHEMA_VERSION:
                 self._verify_schema(connection)
@@ -393,12 +401,21 @@ class SQLiteWorkflowRepository:
             raise
         return connection
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def save_definition(self, definition: WorkflowDefinition) -> None:
         if not isinstance(definition, WorkflowDefinition):
             raise TypeError("definition must be a WorkflowDefinition")
         _validate_definition(definition)
         try:
-            with self._connect() as connection:
+            with self._connection() as connection:
                 connection.execute(
                     "INSERT INTO workflow_definitions VALUES (?,?,?)",
                     (
@@ -414,7 +431,7 @@ class SQLiteWorkflowRepository:
         _text(workflow_id, "workflow_id")
         if type(version) is not int or version < 1:
             raise ValueError("version must be a positive integer")
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT workflow_id,version,definition_json FROM workflow_definitions "
                 "WHERE workflow_id=? AND version=?",
@@ -437,9 +454,9 @@ class SQLiteWorkflowRepository:
         _text(current_node, "current_node")
         if current_node not in definition.nodes:
             raise ValueError("current_node does not exist in workflow definition")
-        frozen = _mapping(variables, "variables")
+        frozen = _initial_variables(variables)
         try:
-            with self._connect() as connection:
+            with self._connection() as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 now = _utc_now()
                 connection.execute(
@@ -463,7 +480,7 @@ class SQLiteWorkflowRepository:
 
     def get_run(self, run_id: str) -> WorkflowRun:
         _text(run_id, "run_id")
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
@@ -485,7 +502,7 @@ class SQLiteWorkflowRepository:
         if not isinstance(status, RunStatus):
             raise TypeError("status must be a RunStatus")
         additions = _mapping(variables, "variables")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
@@ -528,7 +545,7 @@ class SQLiteWorkflowRepository:
         expected = _revision(expected_revision)
         if not isinstance(status, RunStatus):
             raise TypeError("status must be a RunStatus")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
@@ -559,7 +576,7 @@ class SQLiteWorkflowRepository:
         _text(run_id, "run_id")
         _text(event_type, "event_type")
         frozen = _mapping(payload, "payload")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             if (
                 connection.execute(
@@ -596,7 +613,7 @@ class SQLiteWorkflowRepository:
         additions = _mapping(variables, "variables")
         _text(event_type, "event_type")
         frozen_payload = _mapping(payload, "payload")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
@@ -641,7 +658,7 @@ class SQLiteWorkflowRepository:
 
     def list_events(self, run_id: str) -> tuple[WorkflowEvent, ...]:
         self.get_run(run_id)
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 "SELECT sequence,event_type,payload_json,created_at FROM workflow_events "
                 "WHERE run_id=? ORDER BY sequence",

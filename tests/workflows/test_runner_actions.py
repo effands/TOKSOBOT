@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import toksobot.workflows.runner as workflow_runner
 from toksobot.workflows.actions import ActionContext, ActionRegistry, ActionResult
 from toksobot.workflows.models import (
     ActionNode,
@@ -47,6 +48,14 @@ class WrongReturnAction:
         self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
     ) -> ActionResult:
         return "wrong"  # type: ignore[return-value]
+
+
+def test_action_context_defensively_filters_reserved_engine_prefix() -> None:
+    visible = workflow_runner._user_variables(  # noqa: SLF001
+        {"safe": 1, "_engine": {"actions": {}}, "_engine_secret": "forged"}
+    )
+
+    assert dict(visible) == {"safe": 1}
 
 
 def make_run(
@@ -673,3 +682,41 @@ async def test_backoff_recording_error_does_not_replace_cancellation(tmp_path: P
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+@pytest.mark.asyncio
+async def test_retry_schedule_overflow_fails_and_clears_claim(tmp_path: Path) -> None:
+    class AlwaysFails:
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            raise RuntimeError("private failure")
+
+    async def immediate_sleep(delay: float) -> None:
+        return None
+
+    node = ActionNode(
+        id="work",
+        action_type="fail",
+        next_node="end",
+        retry=RetryPolicy(
+            max_attempts=3,
+            delay_seconds=1e308,
+            backoff_multiplier=1e308,
+        ),
+    )
+    repository = make_run(tmp_path, node)
+    registry = ActionRegistry()
+    registry.register("fail", AlwaysFails())
+
+    run = await WorkflowRunner(
+        repository, registry, sleep=immediate_sleep, clock=lambda: 0.0
+    ).resume("run")
+
+    assert run.status is RunStatus.FAILED
+    state = run.variables["_engine"]["actions"]["work"]  # type: ignore[index]
+    assert state == {"attempts_used": 2}
+    final_event = repository.list_events("run")[-1]
+    assert final_event.payload["error_type"] == "RetrySchedule"
+    assert final_event.payload["message"] == "action retry schedule is invalid"
+    assert "private failure" not in repr(final_event.payload)
