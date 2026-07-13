@@ -190,6 +190,12 @@ attempts with deterministic injectable backoff sleep, enforces per-attempt async
 runtime `ActionResult` values, merges successful outputs while advancing the checkpoint, and
 completes only at an `EndNode`.
 
+Every attempted invocation first claims the node through an atomic `action.claimed` transition.
+The reserved `_engine.actions.<node_id>` state retains the exact durable attempt count and current
+opaque UUID claim. A second runner or resumed run that observes an in-flight claim performs no
+handler call and enters `NEEDS_REVIEW` with `action.claim_uncertain`. Retry budgets therefore survive
+process interruption and cannot reset on resume.
+
 Queued runs emit `run.started`; waiting runs emit `run.resumed`; an already-running snapshot
 continues at its durable current node. Each failed attempt emits one atomic `action.failed`; the
 final failed attempt also sets `FAILED`, without a redundant `run.failed`. Successful attempts emit
@@ -199,8 +205,9 @@ Single-dollar string inputs resolve through the safe path grammar, while `$$` es
 dollar. Handler inputs and literals are recursively immutable. Unknown actions, missing/malformed
 paths, wrong returns, and timeouts use the same sanitized failure path. Durable messages are fixed
 categories and never contain raw exception text, tracebacks, or input/context representations;
-error type labels are short sanitized identifiers. Cancellation attempts an atomic
-`RUNNING` to `WAITING` `run.interrupted` checkpoint and always propagates `CancelledError`.
+error type labels are short sanitized identifiers. Cancellation during claim-free backoff records
+`WAITING`/`run.interrupted`; cancellation during an in-flight handler records
+`NEEDS_REVIEW`/`action.claim_uncertain`. Both always propagate `CancelledError`.
 
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is

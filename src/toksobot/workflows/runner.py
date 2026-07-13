@@ -9,6 +9,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from types import MappingProxyType
+from uuid import uuid4
 
 from toksobot.workflows.actions import ActionContext, ActionRegistry, ActionResult
 from toksobot.workflows.models import (
@@ -83,7 +84,37 @@ class WorkflowRunner:
             raise
 
     async def _execute_action(self, run: WorkflowRun, node: ActionNode) -> WorkflowRun:
-        for attempt in range(1, node.retry.max_attempts + 1):
+        while True:
+            attempts_used, in_flight = _action_state(run, node.id)
+            if in_flight is not None:
+                return self._transition(
+                    run,
+                    RunStatus.NEEDS_REVIEW,
+                    "action.claim_uncertain",
+                    {"node": node.id, "attempt": attempts_used, "claim_id": in_flight},
+                )
+            if attempts_used >= node.retry.max_attempts:
+                return self._transition(
+                    run,
+                    RunStatus.FAILED,
+                    "action.failed",
+                    {
+                        "node": node.id,
+                        "attempt": attempts_used,
+                        "error_type": "RetryLimit",
+                        "message": "action retry budget was exhausted",
+                    },
+                )
+
+            attempt = attempts_used + 1
+            claim_id = str(uuid4())
+            run = self._transition(
+                run,
+                RunStatus.RUNNING,
+                "action.claimed",
+                {"node": node.id, "attempt": attempt, "claim_id": claim_id},
+                variables=_action_variables(run, node.id, attempt, claim_id),
+            )
             try:
                 inputs = _resolve_inputs(node.inputs, run.variables)
                 try:
@@ -101,11 +132,17 @@ class WorkflowRunner:
                 if not isinstance(result, ActionResult):
                     raise _InvalidActionResult
             except asyncio.CancelledError:
+                self._transition(
+                    run,
+                    RunStatus.NEEDS_REVIEW,
+                    "action.claim_uncertain",
+                    {"node": node.id, "attempt": attempt, "claim_id": claim_id},
+                )
                 raise
             except Exception as error:
                 status = (
                     RunStatus.FAILED
-                    if attempt == node.retry.max_attempts
+                    if attempt >= node.retry.max_attempts
                     else RunStatus.RUNNING
                 )
                 run = self._transition(
@@ -118,22 +155,33 @@ class WorkflowRunner:
                         "error_type": _error_type(error),
                         "message": _error_message(error),
                     },
+                    variables=_action_variables(run, node.id, attempt, None),
                 )
                 if status is RunStatus.FAILED:
                     return run
                 delay = node.retry.delay_seconds * node.retry.backoff_multiplier ** (attempt - 1)
-                await self._sleep(delay)
+                try:
+                    await self._sleep(delay)
+                except asyncio.CancelledError:
+                    self._transition(
+                        run,
+                        RunStatus.WAITING,
+                        "run.interrupted",
+                        {"node": node.id},
+                    )
+                    raise
                 continue
 
+            completed_variables: dict[str, JsonValue] = dict(result.outputs)
+            completed_variables.update(_completed_action_variables(run, node.id, attempt))
             return self._transition(
                 run,
                 RunStatus.RUNNING,
                 "action.completed",
                 {"node": node.id, "attempt": attempt, "evidence": result.evidence},
                 current_node=node.next_node,
-                variables=result.outputs,
+                variables=completed_variables,
             )
-        raise AssertionError("bounded attempts must return")
 
     def _transition(
         self,
@@ -173,6 +221,51 @@ def _resolve_inputs(
 
 def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonValue]:
     return MappingProxyType({key: freeze_json(value) for key, value in values.items()})
+
+
+def _action_state(run: WorkflowRun, node_id: str) -> tuple[int, str | None]:
+    engine = run.variables.get("_engine", {})
+    if not isinstance(engine, Mapping):
+        raise ValueError("invalid durable engine state")
+    actions = engine.get("actions", {})
+    if not isinstance(actions, Mapping):
+        raise ValueError("invalid durable action state")
+    state = actions.get(node_id, {})
+    if not isinstance(state, Mapping):
+        raise ValueError("invalid durable node action state")
+    attempts = state.get("attempts_used", 0)
+    if type(attempts) is not int or attempts < 0:
+        raise ValueError("invalid durable attempt count")
+    claim = state.get("in_flight")
+    if claim is not None and (not isinstance(claim, str) or not claim):
+        raise ValueError("invalid durable action claim")
+    return attempts, claim
+
+
+def _action_variables(
+    run: WorkflowRun, node_id: str, attempts: int, claim_id: str | None
+) -> Mapping[str, JsonValue]:
+    engine_value = run.variables.get("_engine", {})
+    engine = dict(engine_value) if isinstance(engine_value, Mapping) else {}
+    actions_value = engine.get("actions", {})
+    actions = dict(actions_value) if isinstance(actions_value, Mapping) else {}
+    state: dict[str, JsonValue] = {"attempts_used": attempts}
+    if claim_id is not None:
+        state["in_flight"] = claim_id
+    actions[node_id] = state
+    engine["actions"] = actions
+    return {"_engine": engine}
+
+
+def _completed_action_variables(
+    run: WorkflowRun, node_id: str, attempts: int
+) -> Mapping[str, JsonValue]:
+    variables = dict(_action_variables(run, node_id, attempts, None))
+    engine = dict(variables["_engine"])  # type: ignore[arg-type]
+    actions = dict(engine["actions"])  # type: ignore[arg-type]
+    actions[node_id] = {"attempts_used": attempts, "completed": True}
+    engine["actions"] = actions
+    return {"_engine": engine}
 
 
 def _error_type(error: Exception) -> str:

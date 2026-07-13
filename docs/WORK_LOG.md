@@ -296,7 +296,7 @@ then added action and end-node execution using the repository's atomic revision-
 Focused coverage verifies exact event and revision sequences, bounded retry counts and backoff
 delays, no final sleep, timeout normalization, unknown actions, wrong return types, missing and
 malformed input paths without plugin invocation, immutable literal/resolved inputs, `$$` escaping,
-sanitized single-line capped errors, evidence serialization, cancellation durability and
+fixed categorical redacted errors, evidence serialization, cancellation durability and
 propagation, waiting resume events, no replay after a successful checkpoint, stale-CAS propagation,
 terminal/review rejection, and the explicit unsupported control-node boundary.
 
@@ -307,6 +307,31 @@ Fresh final verification:
 
 - `python -m pytest tests/workflows/test_runner_actions.py -q` - `13 passed`.
 - `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `245 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+### Task 6 exclusive claims and durable retry budgets
+
+A P1 durability RED cycle showed five focused failures plus a deterministic two-runner hang: action
+attempts had no exclusive durable claim, retry numbering reset after interruption, and handler
+cancellation incorrectly entered `WAITING` despite an uncertain side effect.
+
+Each invocation now begins with an atomic same-node `action.claimed` transition that increments
+`_engine.actions.<node_id>.attempts_used` and stores a fresh opaque UUID `in_flight` claim. Failed
+attempts clear the claim but retain the durable count. Successful transitions atomically merge
+outputs, advance the node, and mark the prior action completed without an in-flight claim.
+
+An observed in-flight claim prevents invocation and atomically enters `NEEDS_REVIEW` with
+`action.claim_uncertain`. The blocking two-runner test proves exactly one handler invocation; the
+first runner later loses CAS after the second runner marks review. Handler cancellation uses the
+same uncertain-claim review path and re-raises. Cancellation during claim-free backoff records
+`WAITING`, and resume consumes only the remaining durable retry budget with attempt numbers `[1, 2]`.
+
+Fresh claim/retry hardening verification:
+
+- `python -m pytest tests/workflows/test_runner_actions.py -q` - `16 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `248 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).

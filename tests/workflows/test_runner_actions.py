@@ -95,19 +95,25 @@ async def test_runner_retries_checkpoints_and_completes(tmp_path: Path) -> None:
     assert run.status is RunStatus.COMPLETED
     assert run.current_node == "end"
     assert run.variables["answer"] == 42
-    assert run.revision == 4
+    assert run.revision == 6
     assert delays == [0.5]
     events = repository.list_events("run")
     assert [event.event_type for event in events] == [
         "run.started",
+        "action.claimed",
         "action.failed",
+        "action.claimed",
         "action.completed",
         "run.completed",
     ]
-    assert events[2].payload == {
-        "node": "work",
-        "attempt": 2,
-        "evidence": ("memory://proof",),
+    assert events[4].payload["node"] == "work"
+    assert events[4].payload["attempt"] == 2
+    assert events[4].payload["evidence"] == ("memory://proof",)
+    assert isinstance(events[1].payload["claim_id"], str)
+    assert events[1].payload["claim_id"] != events[3].payload["claim_id"]
+    assert run.variables["_engine"]["actions"]["work"] == {  # type: ignore[index]
+        "attempts_used": 2,
+        "completed": True,
     }
 
 
@@ -163,8 +169,12 @@ async def test_retry_backoff_uses_each_nonfinal_attempt_number(tmp_path: Path) -
     await WorkflowRunner(repository, registry, sleep=sleep).resume("run")
 
     assert delays == [2, 6]
-    assert repository.get_run("run").revision == 4
-    assert [event.payload["attempt"] for event in repository.list_events("run")[1:]] == [1, 2, 3]
+    assert repository.get_run("run").revision == 7
+    assert [
+        event.payload["attempt"]
+        for event in repository.list_events("run")
+        if event.event_type == "action.failed"
+    ] == [1, 2, 3]
 
 
 @pytest.mark.asyncio
@@ -264,7 +274,7 @@ async def test_plugin_failure_message_redacts_all_exception_content(
 
 
 @pytest.mark.asyncio
-async def test_cancelled_action_is_checkpointed_waiting_then_propagated(tmp_path: Path) -> None:
+async def test_cancelled_action_is_checkpointed_for_review_then_propagated(tmp_path: Path) -> None:
     class CancelAction:
         async def execute(
             self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
@@ -280,11 +290,12 @@ async def test_cancelled_action_is_checkpointed_waiting_then_propagated(tmp_path
         await WorkflowRunner(repository, registry).resume("run")
 
     run = repository.get_run("run")
-    assert run.status is RunStatus.WAITING
+    assert run.status is RunStatus.NEEDS_REVIEW
     assert run.current_node == "work"
     assert [event.event_type for event in repository.list_events("run")] == [
         "run.started",
-        "run.interrupted",
+        "action.claimed",
+        "action.claim_uncertain",
     ]
 
 
@@ -366,3 +377,125 @@ async def test_concurrent_update_propagates(tmp_path: Path) -> None:
         await WorkflowRunner(ConflictingRepository(), ActionRegistry()).resume("run")  # type: ignore[arg-type]
 
     assert repository.get_run("run").revision == 0
+
+
+@pytest.mark.asyncio
+async def test_concurrent_runners_invoke_handler_once_and_mark_claim_uncertain(
+    tmp_path: Path,
+) -> None:
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingAction:
+        def __init__(self) -> None:
+            self.invocations = 0
+
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            self.invocations += 1
+            entered.set()
+            await release.wait()
+            return ActionResult(outputs={"side_effect": 1})
+
+    node = ActionNode(id="work", action_type="block", next_node="end")
+    repository = make_run(tmp_path, node)
+    action = BlockingAction()
+    registry = ActionRegistry()
+    registry.register("block", action)
+    first = asyncio.create_task(WorkflowRunner(repository, registry).resume("run"))
+    await entered.wait()
+
+    reviewed = await WorkflowRunner(repository, registry).resume("run")
+    assert reviewed.status is RunStatus.NEEDS_REVIEW
+    assert action.invocations == 1
+    assert repository.list_events("run")[-1].event_type == "action.claim_uncertain"
+
+    release.set()
+    with pytest.raises(ConcurrentRunUpdate):
+        await first
+    assert action.invocations == 1
+    assert repository.get_run("run").status is RunStatus.NEEDS_REVIEW
+
+
+@pytest.mark.asyncio
+async def test_cancellation_during_handler_marks_claim_uncertain(tmp_path: Path) -> None:
+    entered = asyncio.Event()
+
+    class BlockingAction:
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            entered.set()
+            await asyncio.Event().wait()
+            return ActionResult()
+
+    node = ActionNode(id="work", action_type="block", next_node="end")
+    repository = make_run(tmp_path, node)
+    registry = ActionRegistry()
+    registry.register("block", BlockingAction())
+    task = asyncio.create_task(WorkflowRunner(repository, registry).resume("run"))
+    await entered.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    run = repository.get_run("run")
+    assert run.status is RunStatus.NEEDS_REVIEW
+    assert [event.event_type for event in repository.list_events("run")] == [
+        "run.started",
+        "action.claimed",
+        "action.claim_uncertain",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_cancellation_during_backoff_preserves_retry_budget(tmp_path: Path) -> None:
+    sleeping = asyncio.Event()
+
+    class FailThenSucceed:
+        def __init__(self) -> None:
+            self.invocations = 0
+
+        async def execute(
+            self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+        ) -> ActionResult:
+            self.invocations += 1
+            if self.invocations == 1:
+                raise RuntimeError("retry")
+            return ActionResult()
+
+    async def blocked_sleep(delay: float) -> None:
+        sleeping.set()
+        await asyncio.Event().wait()
+
+    node = ActionNode(
+        id="work",
+        action_type="retry",
+        next_node="end",
+        retry=RetryPolicy(max_attempts=2, delay_seconds=1),
+    )
+    repository = make_run(tmp_path, node)
+    action = FailThenSucceed()
+    registry = ActionRegistry()
+    registry.register("retry", action)
+    task = asyncio.create_task(
+        WorkflowRunner(repository, registry, sleep=blocked_sleep).resume("run")
+    )
+    await sleeping.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert repository.get_run("run").status is RunStatus.WAITING
+
+    await WorkflowRunner(repository, registry).resume("run")
+
+    assert action.invocations == 2
+    events = repository.list_events("run")
+    assert [
+        event.payload["attempt"]
+        for event in events
+        if event.event_type in {"action.claimed", "action.failed", "action.completed"}
+    ] == [1, 1, 2, 2]
+    assert repository.get_run("run").status is RunStatus.COMPLETED

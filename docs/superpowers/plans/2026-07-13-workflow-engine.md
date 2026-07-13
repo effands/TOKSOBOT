@@ -876,15 +876,21 @@ Expected: collection fails because `WorkflowRunner` is missing.
 3. Transition `QUEUED` to `RUNNING` with `run.started`, or `WAITING` to `RUNNING` with
    `run.resumed`, atomically using the snapshot revision. Runs already in `RUNNING` continue from
    their durable current node without another start event.
-4. For an `ActionNode`, resolve the handler and call it inside `asyncio.timeout(node.timeout_seconds)`.
-5. Retry at most `max_attempts`; sleep `delay_seconds * backoff_multiplier ** (attempt - 1)` between attempts.
-6. Append `action.failed` for every failed attempt with node, attempt, exception class, and sanitized message.
-7. On success, merge outputs and checkpoint the next node together with the `action.completed`
+4. Before every handler invocation, atomically increment durable
+   `_engine.actions.<node_id>.attempts_used`, set a fresh UUID `in_flight` claim, and emit
+   `action.claimed`. If a claim is already in flight, do not invoke; atomically enter
+   `NEEDS_REVIEW` with `action.claim_uncertain`.
+5. Resolve the handler and call it inside `asyncio.timeout(node.timeout_seconds)` only after the
+   claim transaction succeeds.
+6. Retry against the durable attempt count up to `max_attempts`; sleep
+   `delay_seconds * backoff_multiplier ** (attempt - 1)` between attempts.
+7. Append `action.failed` for every failed attempt with node, durable attempt, exception class, and sanitized message; clear `in_flight` while retaining `attempts_used`.
+8. On success, merge outputs, mark the completed node state without `in_flight`, and checkpoint the next node together with the `action.completed`
    evidence event through `transition_with_event()` using the run's current revision. The runner
    must not split a material state mutation across legacy mutation and `append_event()` calls.
-8. When attempts are exhausted, transition to `FAILED` with its failure event atomically and return
+9. When attempts are exhausted, transition to `FAILED` with its failure event atomically and return
    without advancing.
-9. At `EndNode`, transition to `COMPLETED` with `run.completed` atomically.
+10. At `EndNode`, transition to `COMPLETED` with `run.completed` atomically.
 
 Inputs beginning with one `$` resolve from run variables using `resolve_value`; `$$` escapes one
 leading dollar and other JSON inputs remain recursively copied immutable literals. Unknown actions,
@@ -892,7 +898,9 @@ missing or malformed input paths, timeouts, and non-`ActionResult` returns fail 
 sanitized event path. Durable messages are fixed categorical diagnostics and never include raw
 exception text, tracebacks, or context/input representations; error type labels are restricted to
 short ASCII alphanumeric/underscore names. External cancellation atomically transitions the current action to `WAITING` with
-`run.interrupted` when its revision still wins, then always re-raises `CancelledError`.
+`run.interrupted` when cancellation occurs during claim-free retry backoff. Cancellation during an
+in-flight handler atomically enters `NEEDS_REVIEW` with `action.claim_uncertain`, retains the claim,
+and re-raises `CancelledError`.
 
 Task 6 does not execute `ConditionNode` or `LoopNode`. Encountering either atomically moves the run
 to `NEEDS_REVIEW` with `node.unsupported`; Task 7 owns their execution and broader resume policy.
