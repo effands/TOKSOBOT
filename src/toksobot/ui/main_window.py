@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QButtonGroup,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -16,9 +17,9 @@ from PySide6.QtWidgets import (
 )
 
 from toksobot.devices.models import AndroidDevice, DeviceState
-from toksobot.ui.components import MetricCard, NavButton, StatusBadge, Toast
+from toksobot.ui.components import MetricCard, NavButton, StatusBadge, ThemeCard, Toast
 from toksobot.ui.theme_store import ThemeStore
-from toksobot.ui.themes import DEFAULT_THEME, ThemeName, build_stylesheet
+from toksobot.ui.themes import DEFAULT_THEME, THEMES, ThemeName, build_stylesheet
 
 
 class _SessionThemeStore:
@@ -293,10 +294,62 @@ class MainWindow(QMainWindow):
         return page
 
     def _build_settings_page(self) -> QWidget:
-        return self._build_placeholder_page(
-            "Appearance",
-            "Theme controls will appear here in this milestone.",
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(16)
+
+        card = QFrame()
+        card.setObjectName("settingsCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(24, 22, 24, 24)
+        card_layout.setSpacing(12)
+
+        eyebrow = QLabel("APPEARANCE")
+        eyebrow.setObjectName("sectionEyebrow")
+        title = QLabel("Choose your workspace atmosphere")
+        title.setObjectName("sectionTitle")
+        description = QLabel(
+            "Switch instantly between three complete TOKSO BOT themes. "
+            "Your selection is restored at the next launch."
         )
+        description.setObjectName("mutedText")
+        description.setWordWrap(True)
+        card_layout.addWidget(eyebrow)
+        card_layout.addWidget(title)
+        card_layout.addWidget(description)
+
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(12)
+        self.theme_cards: dict[ThemeName, ThemeCard] = {}
+        self.theme_group = QButtonGroup(self)
+        self.theme_group.setExclusive(True)
+        for theme in ThemeName:
+            theme_card = ThemeCard(theme)
+            theme_card.selected.connect(self._on_theme_selected)
+            self.theme_group.addButton(theme_card)
+            self.theme_cards[theme] = theme_card
+            theme_row.addWidget(theme_card)
+        card_layout.addLayout(theme_row)
+        outer.addWidget(card)
+
+        privacy_card = QFrame()
+        privacy_card.setObjectName("glassCard")
+        privacy_layout = QHBoxLayout(privacy_card)
+        privacy_layout.setContentsMargins(20, 16, 20, 16)
+        privacy_title = QLabel("Local-only preference")
+        privacy_title.setObjectName("sectionTitle")
+        privacy_copy = QLabel(
+            "Only the selected theme name is stored—never device or account data."
+        )
+        privacy_copy.setObjectName("mutedText")
+        privacy_copy.setWordWrap(True)
+        privacy_layout.addWidget(privacy_title)
+        privacy_layout.addSpacing(18)
+        privacy_layout.addWidget(privacy_copy, 1)
+        outer.addWidget(privacy_card)
+        outer.addStretch()
+        return page
 
     def _show_page(self, page_key: str) -> None:
         title, subtitle = self._PAGE_META[page_key]
@@ -325,8 +378,16 @@ class MainWindow(QMainWindow):
     def apply_theme(self, theme: ThemeName, *, persist: bool = True) -> None:
         self.current_theme = theme
         self.setStyleSheet(build_stylesheet(theme))
+        self.theme_cards[theme].setChecked(True)
         if persist:
             self._theme_store.save(theme)
+
+    def _on_theme_selected(self, selected: object) -> None:
+        if not isinstance(selected, ThemeName):
+            return
+        self.apply_theme(selected)
+        display_name = THEMES[selected].display_name
+        self.toast.show_message(f"Theme changed to {display_name}", "success")
 
     def _request_wifi_connection(self) -> None:
         endpoint = self.wifi_endpoint.text().strip()

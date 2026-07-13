@@ -103,3 +103,34 @@ def test_shell_starts_with_restored_theme(qtbot: QtBot) -> None:
 
     assert window.current_theme is ThemeName.MIDNIGHT_STEEL
     assert THEMES[ThemeName.MIDNIGHT_STEEL].accent in window.styleSheet()
+
+
+def test_window_switches_and_persists_theme_without_restart(qtbot: QtBot) -> None:
+    store = MemoryThemeStore()
+    window = MainWindow(store)
+    qtbot.addWidget(window)
+
+    window.theme_cards[ThemeName.ADAPTIVE_FROST].click()
+
+    assert window.current_theme is ThemeName.ADAPTIVE_FROST
+    assert store.theme is ThemeName.ADAPTIVE_FROST
+    assert window.theme_cards[ThemeName.ADAPTIVE_FROST].isChecked()
+    assert THEMES[ThemeName.ADAPTIVE_FROST].accent in window.styleSheet()
+    assert window.toast.text() == "Theme changed to Adaptive Frost"
+
+
+def test_exactly_one_theme_card_is_checked(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
+
+    window.theme_cards[ThemeName.MIDNIGHT_STEEL].click()
+
+    checked = [window.theme_cards[theme].isChecked() for theme in ThemeName]
+    assert checked == [False, True, False]
+
+
+def test_restored_theme_card_is_checked_on_first_render(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore(ThemeName.MIDNIGHT_STEEL))
+    qtbot.addWidget(window)
+
+    assert window.theme_cards[ThemeName.MIDNIGHT_STEEL].isChecked()
