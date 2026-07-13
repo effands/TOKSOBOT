@@ -134,7 +134,7 @@ class ActionRegistry:
         if isinstance(handler, type):
             raise TypeError("handler must provide a bound async execute method")
         raw = getattr_static(handler, "execute", _MISSING)
-        if raw is _MISSING or (not callable(raw) and not hasattr(raw, "__get__")):
+        if raw is _MISSING:
             raise TypeError("handler.execute must be callable")
         class_raw = getattr_static(type(handler), "execute", _MISSING)
         if raw is not class_raw:

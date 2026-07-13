@@ -609,10 +609,12 @@ positional parameters named `context` and `inputs`. Defaults on those two parame
 Handler classes, properties/custom descriptors, static/class methods, `AsyncMock`,
 `functools.partial`, callable objects, sync
 methods/wrappers, variadic signatures, renamed parameters, and any additional parameters are
-rejected. Static inspection never invokes a property or custom descriptor. A frozen internal adapter
-captures the validated bound method, so replacing `handler.execute` after registration cannot alter
-resolved execution. Registration validates shape only; Task 6's invocation boundary must verify
-that the runtime return value is an `ActionResult`.
+rejected. Static inspection never invokes a property or custom descriptor and never probes a
+plugin-supplied object's descriptor attributes; `inspect.isfunction` must prove it is a plain
+function before explicit binding. A frozen internal adapter captures the validated bound method, so
+replacing `handler.execute` after registration cannot alter resolved execution. Registration
+validates shape only; Task 6's invocation boundary must verify that the runtime return value is an
+`ActionResult`.
 
 `ActionContext` and `ActionResult` are explicitly unhashable and use recursive JSON-aware equality
 for variables/outputs, preserving the distinction between boolean and numeric leaves.

@@ -90,7 +90,7 @@ class NonCallableExecute:
 
 
 def test_registry_rejects_non_callable_execute_attribute() -> None:
-    with pytest.raises(TypeError, match="handler.execute must be callable"):
+    with pytest.raises(TypeError, match="handler.execute must be a plain instance method"):
         ActionRegistry().register("test.invalid", NonCallableExecute())  # type: ignore[arg-type]
 
 
@@ -158,6 +158,24 @@ class DescriptorAction:
     execute = CountingDescriptor()
 
 
+class HostileDescriptor:
+    def __init__(self) -> None:
+        self.probes = 0
+
+    def __getattribute__(self, name: str) -> object:
+        if name == "__get__":
+            probes = object.__getattribute__(self, "probes")
+            object.__setattr__(self, "probes", probes + 1)
+        return object.__getattribute__(self, name)
+
+    def __get__(self, instance: object, owner: type[object]) -> object:
+        return EchoAction().execute
+
+
+class HostileDescriptorAction:
+    execute = HostileDescriptor()
+
+
 @pytest.mark.parametrize(
     "handler", [CountingPropertyAction(), DescriptorAction(), StaticAction()]
 )
@@ -171,6 +189,16 @@ def test_registry_rejects_descriptors_without_invoking_them(handler: object) -> 
 
     assert CountingPropertyAction.accesses == 0
     assert descriptor.accesses == 0
+
+
+def test_registry_does_not_probe_plugin_descriptor_protocol() -> None:
+    descriptor = HostileDescriptorAction.__dict__["execute"]
+    descriptor.probes = 0
+
+    with pytest.raises(TypeError, match="handler.execute must be a plain instance method"):
+        ActionRegistry().register("test.hostile-descriptor", HostileDescriptorAction())  # type: ignore[arg-type]
+
+    assert descriptor.probes == 0
 
 
 @pytest.mark.parametrize(

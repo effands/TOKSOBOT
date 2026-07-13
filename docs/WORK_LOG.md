@@ -186,8 +186,8 @@ plugins or attempt schema/persistence/runner behavior.
 The editable development install added `pytest-asyncio 0.26.0`, satisfying the declared
 `pytest-asyncio>=0.25,<1` range. Fresh verification after the documentation update is listed below:
 
-- `python -m pytest tests/workflows/test_actions.py -v` - `46 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `198 passed`.
+- `python -m pytest tests/workflows/test_actions.py -v` - `47 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `199 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 16 source files`.
 - `git diff --check` - exit code 0.
@@ -216,3 +216,9 @@ its type, accepts only their identical plain function, and binds that function e
 arbitrary `getattr`. A frozen internal adapter captures the validated bound coroutine method, so
 later handler mutation cannot redirect execution. The adapter deliberately does not validate the
 runtime return; that remains Task 6 runner scope.
+
+The final no-invocation RED test used a custom descriptor that counted attempts to read its own
+`__get__` attribute; registration incremented the counter once. The registry no longer uses
+`hasattr` or any other dynamic probe on the statically retrieved plugin object. After missing and
+identity checks it calls `inspect.isfunction` directly, and only a proven plain function is bound.
+The hostile descriptor is now rejected with a zero probe count.

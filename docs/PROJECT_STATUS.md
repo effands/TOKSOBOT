@@ -120,9 +120,10 @@ invocation. It rejects duplicates with a stable `ValueError` and reports unknown
 stable `KeyError`.
 
 Registration checks duplicates before inspecting a handler. It uses static attribute inspection,
-so properties and custom descriptors are rejected without running their access hooks. A frozen
-internal adapter stores the explicitly bound, validated coroutine method; later replacement of the
-original handler's `execute` attribute does not change resolved execution.
+then immediately requires a proven plain function, so properties and custom descriptors are
+rejected without running access hooks or even probing their descriptor protocol. A frozen internal
+adapter stores the explicitly bound, validated coroutine method; later replacement of the original
+handler's `execute` attribute does not change resolved execution.
 
 `ActionContext` and `ActionResult` are explicitly unhashable. Their variables/outputs equality is
 recursive and JSON-aware, so boolean leaves remain distinct from numeric leaves. Registration does
@@ -132,5 +133,5 @@ The development extras include `pytest-asyncio>=0.25,<1`.
 
 The Task 4 RED run failed during collection with `ModuleNotFoundError: No module named
 'toksobot.workflows.actions'`. After implementation and editable installation, the focused suite
-passed with `46 passed`; the full offscreen suite passed with `198 passed`. Final Ruff, mypy, and
+passed with `47 passed`; the full offscreen suite passed with `199 passed`. Final Ruff, mypy, and
 diff-check evidence is recorded in `docs/WORK_LOG.md`.
