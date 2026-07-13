@@ -192,6 +192,33 @@ def build_stylesheet(name: ThemeName) -> str:
     }}
     QFrame#metricCard[tone="ready"] {{ border-color: {palette.success_soft}; }}
     QFrame#metricCard[tone="attention"] {{ border-color: {palette.warning_soft}; }}
+    QFrame#devicePreviewCard, QFrame#focusController {{
+        background-color: {palette.panel};
+        border: 1px solid {palette.border};
+        border-radius: 16px;
+    }}
+    QFrame#devicePreviewCard:hover {{ border-color: {palette.border_strong}; }}
+    QFrame#devicePreviewCard[selected="true"] {{ border: 2px solid {palette.accent}; }}
+    QWidget#screenSurface {{
+        background-color: #020309;
+        border: 1px solid {palette.border_strong};
+        border-radius: 12px;
+    }}
+    QLabel#deviceAlias {{ font-size: 11pt; font-weight: 700; }}
+    QLabel#screenModeBadge {{
+        padding: 4px 7px;
+        border-radius: 7px;
+        color: {palette.warning};
+        background-color: {palette.warning_soft};
+        font-size: 8pt;
+        font-weight: 750;
+    }}
+    QLabel#screenModeBadge[mode="primary"] {{
+        color: {palette.success};
+        background-color: {palette.success_soft};
+    }}
+    QLabel#previewStatus, QLabel#previewMeta {{ color: {palette.text_muted}; font-size: 8pt; }}
+    QLabel#previewStatus[error="true"] {{ color: {palette.danger}; }}
     QLineEdit {{
         min-height: 40px;
         padding: 0 13px;
