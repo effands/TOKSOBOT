@@ -140,6 +140,32 @@ def test_focus_request_opens_large_controller(qtbot: QtBot) -> None:
     assert wall.focus_controller.isVisibleTo(wall)
 
 
+def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
+    qtbot: QtBot,
+) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(1080, 680)
+    window.show()
+    window.set_devices([safe_device()])
+    window.dashboard_control_wall.open_focus("SAFE-1")
+    QApplication.processEvents()
+
+    controller = window.dashboard_control_wall.focus_controller
+    screen_rect = controller.screen_surface.geometry()
+    controls = (
+        controller.reconnect_button,
+        controller.screenshot_button,
+        controller.close_button,
+        controller.back_button,
+        controller.home_button,
+        controller.recent_button,
+    )
+
+    assert controller.contentsRect().contains(screen_rect)
+    assert all(not screen_rect.intersects(button.geometry()) for button in controls)
+
+
 def test_frame_updates_card_and_focused_surface(qtbot: QtBot) -> None:
     wall = ControlWall()
     qtbot.addWidget(wall)

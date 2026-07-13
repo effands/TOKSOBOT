@@ -62,6 +62,10 @@ placements before reflow. Focus-controller margins and spacing are reduced while
 navigation controls remain outside the screen surface. Existing preview interaction and telemetry
 behavior remains covered by the complete offscreen suite.
 
+The focused preview also shrinks within the supported 1080x680 window minimum. Its focus-only
+minimum is 180x320, allowing the header, portrait preview, and Android navigation row to remain
+inside the controller without overlap while the preview continues expanding at larger sizes.
+
 A startup follow-up replaces the console entry point with a Windows GUI entry point, so launching
 `toksobot.exe` no longer opens a CMD/Terminal window. The installed executable was inspected as PE
 subsystem 2. Startup also centers the window on the monitor containing the cursor, with a primary

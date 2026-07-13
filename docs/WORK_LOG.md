@@ -332,6 +332,24 @@ Fresh verification:
 - `python -m mypy src` - `Success: no issues found in 33 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+### Minimum-window focused-preview follow-up
+
+A real `MainWindow` regression at 1080x680 reproduced the focused screen extending beyond the
+controller and intersecting the Android navigation row. The test failed because the screen geometry
+ended below the controller contents. Reducing the focus-only screen minimum from 270x480 to 180x320
+lets the existing expanding layout preserve a usable portrait preview while keeping header and
+navigation controls outside it.
+
+Fresh verification:
+
+- Focused RED regression: `1 failed` because the screen ended below the controller contents.
+- Focused GREEN regression: `1 passed in 0.12s`.
+- Control-wall, device-preview, and screen-worker regressions: `24 passed in 0.29s`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `366 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 Fresh cancellation/backoff hardening verification:
 
 - `python -m pytest tests/workflows/test_runner_actions.py -q` - `20 passed`.

@@ -199,7 +199,7 @@ class FocusController(QFrame):
         layout.addLayout(header)
 
         self.screen_surface = ScreenSurface()
-        self.screen_surface.setMinimumSize(270, 480)
+        self.screen_surface.setMinimumSize(180, 320)
         layout.addWidget(self.screen_surface, 1)
 
         navigation = QHBoxLayout()
