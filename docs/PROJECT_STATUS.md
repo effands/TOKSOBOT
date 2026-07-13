@@ -2,6 +2,32 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Headerless workspace and flexible phone panel
+
+The checked sidebar item is now the sole page-level identifier. The shared title, subtitle, and
+status header have been removed from every workspace page. Dashboard begins directly with the
+compact phone wall and no longer duplicates fleet counts, Refresh, or a Devices shortcut. Devices
+owns its metrics, refresh, Wi-Fi connection controls, and fleet table. Workflows begins directly
+with its runnable workflow card; Products, Runs, Logs, and Settings follow the same content-first
+rule.
+
+The focused phone panel now opens at a balanced 410-pixel default width when workspace bounds allow,
+with a 36-pixel title bar, 22-pixel status bar, 28-pixel header actions, and a readable 58-pixel
+right toolbar. A bottom-right resize grip changes the panel size inside the application workspace.
+The most recent manual size survives page-local workspace resizing and reopening during the same
+application session, while clamping prevents any edge from leaving the Dashboard. The phone frame
+continues to preserve its source aspect ratio. Screenshot remains explicitly disabled.
+
+Native Windows inspection with the authorized connected phone confirmed that Dashboard, Devices,
+and Workflows render without redundant headers, the live panel uses the new proportions, and the
+resize grip changes its size without opening another operating-system window. No Android control,
+workflow, posting, or account action was triggered during this inspection.
+
+Fresh verification: `422 passed in 10.48s`; Ruff reported `All checks passed!`; mypy reported no
+issues in 36 source files; and `git diff --check` exited 0 with line-ending warnings only. This
+section supersedes historical claims below that Dashboard retains a fleet toolbar or that the
+focused panel is fixed to the earlier narrow width.
+
 ## Focused device control contract review hardening
 
 Compact cards now expose only their deterministic `Phone 01` through `Phone 10` aliases and numeric

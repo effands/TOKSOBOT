@@ -987,3 +987,20 @@ Fresh verification:
 - Focused verification: `63 passed in 0.82s`.
 - Final verification: `423 passed in 11.12s`; Ruff reported `All checks passed!`; mypy reported no
   issues in 36 source files; `git diff --check` exited 0 with line-ending warnings only.
+
+## 2026-07-13 - Headerless workspace and resizable phone panel
+
+- Added RED layout contracts proving the shared page header, duplicate Dashboard fleet toolbar,
+  narrow 48-pixel action rail, oversized header actions, and non-persistent fixed panel sizing.
+- Removed the shared title/subtitle/status header from all pages. Dashboard now begins directly with
+  the phone wall; fleet metrics and refresh remain exclusively on Devices.
+- Rebalanced the focused controller to a 36-pixel title bar, 22-pixel status bar, 28-pixel header
+  actions, and 58-pixel right toolbar with 54-pixel navigation actions.
+- Added an accessible bottom-right resize grip, workspace clamping, balanced 410-pixel first-open
+  width, and session-local preservation of the operator-selected size.
+- Native Windows inspection with the authorized connected phone confirmed headerless Dashboard,
+  Devices, and Workflows layouts, live proportional preview, and working panel resize. No device
+  control or workflow command was sent.
+- Focused verification: header/shell `24 passed`; phone panel/controller `33 passed`.
+- Full verification: `422 passed in 10.48s`; Ruff `All checks passed!`; mypy `Success: no issues
+  found in 36 source files`; `git diff --check` exited 0 with line-ending warnings only.
