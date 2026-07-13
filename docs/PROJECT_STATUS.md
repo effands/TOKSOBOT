@@ -14,7 +14,10 @@ outer border, drag header, content surface, and bottom navigation row remained v
 contained. At the 1282x831 window size the panel fills the available wall height, so top-edge and
 bottom-edge releases correctly resolve to the same bounded vertical span instead of allowing either
 edge outside. Resizing the application from 1282x831 to 2752x1104 reclamped the panel while its
-close, reconnect, screenshot, Back, Home, and Recent controls remained exposed and usable.
+close, reconnect, screenshot, Back, Home, and Recent controls remained visible, exposed, and
+contained. Their functionality was not exercised: no Back, Home, Recent, reconnect, or screenshot
+action was invoked. Reconnect and screenshot remain presentation-only controls whose backends are
+planned rather than implemented.
 
 Closing the panel removed the overlay and returned the Dashboard grid; reopening the card restored
 one panel. Seven rapid Dashboard/Devices/Workflows switches with the panel open and six with it

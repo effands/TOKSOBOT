@@ -15,7 +15,10 @@ bottom-left. Each release preserved the complete panel inside the workspace, inc
 border, drag header, content surface, and bottom navigation row. At 1282x831 the panel fills the
 available wall height, so top and bottom releases correctly reclamped to the same contained vertical
 span. A resize from 1282x831 to 2752x1104 reclamped the panel with its header and Android-navigation
-controls exposed. Close returned the grid with no panel; reopen created one panel. Seven rapid
+controls visible, exposed, and contained. Control functionality was not exercised: no Back, Home,
+Recent, reconnect, or screenshot action was invoked. Reconnect and screenshot remain
+presentation-only controls with planned, unimplemented backends. Close returned the grid with no
+panel; reopen created one panel. Seven rapid
 sidebar switches with the panel open and six with it closed both settled on Dashboard with exactly
 one TOKSO BOT top-level window. The open case retained one panel; the closed case retained no panel
 and one compact card. Both native acceptance runs ended with zero TOKSO BOT windows.
