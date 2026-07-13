@@ -1,12 +1,14 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMainWindow,
     QPushButton,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -14,37 +16,309 @@ from PySide6.QtWidgets import (
 )
 
 from toksobot.devices.models import AndroidDevice, DeviceState
+from toksobot.ui.components import MetricCard, NavButton, StatusBadge, Toast
+from toksobot.ui.theme_store import ThemeStore
+from toksobot.ui.themes import DEFAULT_THEME, ThemeName, build_stylesheet
+
+
+class _SessionThemeStore:
+    def load(self) -> ThemeName:
+        return DEFAULT_THEME
+
+    def save(self, theme: ThemeName) -> None:
+        del theme
 
 
 class MainWindow(QMainWindow):
     connect_wifi_requested = Signal(str)
 
-    def __init__(self) -> None:
+    _PAGE_META = {
+        "dashboard": ("Dashboard", "Automation command center"),
+        "devices": ("Device Fleet", "Connect, inspect, and prepare Android devices"),
+        "workflows": ("Workflows", "Design and manage reusable automation templates"),
+        "products": ("Products", "Prepare affiliate product inputs and media"),
+        "runs": ("Runs", "Monitor automation execution across devices"),
+        "logs": ("Logs", "Review operational events and diagnostics"),
+        "settings": ("Settings", "Personalize TOKSO BOT for your workspace"),
+    }
+
+    def __init__(self, theme_store: ThemeStore | None = None) -> None:
         super().__init__()
+        self._theme_store = theme_store or _SessionThemeStore()
+        self.current_theme = self._theme_store.load()
+        self.current_page_key = "devices"
+        self.nav_buttons: dict[str, NavButton] = {}
+        self._page_indexes: dict[str, int] = {}
+
         self.setWindowTitle("TOKSO BOT")
-        self.resize(980, 600)
-        self.refresh_button = QPushButton("Refresh Devices")
+        self.setMinimumSize(1080, 680)
+        self.resize(1280, 800)
+        self._build_shell()
+        self._show_page("devices")
+        self.apply_theme(self.current_theme, persist=False)
+
+    def _build_shell(self) -> None:
+        self.root = QWidget()
+        self.root.setObjectName("appRoot")
+        shell_layout = QHBoxLayout(self.root)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
+        shell_layout.addWidget(self._build_sidebar())
+        shell_layout.addWidget(self._build_workspace(), 1)
+        self.setCentralWidget(self.root)
+
+    def _build_sidebar(self) -> QWidget:
+        sidebar = QWidget()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(228)
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(18, 20, 18, 18)
+        layout.setSpacing(8)
+
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(11)
+        brand_mark = QLabel("T")
+        brand_mark.setObjectName("brandMark")
+        brand_mark.setFixedSize(34, 34)
+        brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(0)
+        brand_name = QLabel("TOKSO BOT")
+        brand_name.setObjectName("brandName")
+        brand_caption = QLabel("AUTOMATION STUDIO")
+        brand_caption.setObjectName("brandCaption")
+        brand_text.addWidget(brand_name)
+        brand_text.addWidget(brand_caption)
+        brand_row.addWidget(brand_mark)
+        brand_row.addLayout(brand_text)
+        layout.addLayout(brand_row)
+        layout.addSpacing(22)
+
+        sections = [
+            ("dashboard", "Dashboard", "⌂"),
+            ("devices", "Devices", "▣"),
+            ("workflows", "Workflows", "◇"),
+            ("products", "Products", "▤"),
+            ("runs", "Runs", "▶"),
+            ("logs", "Logs", "≡"),
+        ]
+        for key, label, icon in sections:
+            layout.addWidget(self._make_nav_button(key, label, icon))
+
+        layout.addStretch()
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        divider.setObjectName("sidebarDivider")
+        layout.addWidget(divider)
+        layout.addWidget(self._make_nav_button("settings", "Settings", "⚙"))
+        self.sidebar_badge = StatusBadge("Desktop ready", "success")
+        layout.addWidget(self.sidebar_badge)
+        return sidebar
+
+    def _make_nav_button(self, key: str, label: str, icon: str) -> NavButton:
+        button = NavButton(label, key, icon)
+        button.clicked.connect(lambda _checked=False, page_key=key: self._show_page(page_key))
+        self.nav_buttons[key] = button
+        return button
+
+    def _build_workspace(self) -> QWidget:
+        workspace = QWidget()
+        workspace.setObjectName("ambientSurface")
+        layout = QVBoxLayout(workspace)
+        layout.setContentsMargins(30, 22, 30, 24)
+        layout.setSpacing(18)
+
+        header = QHBoxLayout()
+        title_column = QVBoxLayout()
+        title_column.setSpacing(2)
+        self.page_title = QLabel()
+        self.page_title.setObjectName("pageTitle")
+        self.page_subtitle = QLabel()
+        self.page_subtitle.setObjectName("pageSubtitle")
+        title_column.addWidget(self.page_title)
+        title_column.addWidget(self.page_subtitle)
+        header.addLayout(title_column)
+        header.addStretch()
+        self.page_status = StatusBadge("Live device operations", "success")
+        header.addWidget(self.page_status, alignment=Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(header)
+
+        self.page_stack = QStackedWidget()
+        self.page_stack.setObjectName("pageStack")
+        self._add_page("dashboard", self._build_dashboard_page())
+        self._add_page("devices", self._build_devices_page())
+        self._add_page(
+            "workflows",
+            self._build_placeholder_page(
+                "Durable workflow backend ready",
+                "The visual workflow builder is not implemented yet.",
+            ),
+        )
+        self._add_page(
+            "products",
+            self._build_placeholder_page(
+                "Product workspace reserved",
+                "Product ingestion and affiliate catalog actions are not implemented yet.",
+            ),
+        )
+        self._add_page(
+            "runs",
+            self._build_placeholder_page(
+                "Run monitoring reserved",
+                "Multi-device scheduling and platform execution are not implemented yet.",
+            ),
+        )
+        self._add_page(
+            "logs",
+            self._build_placeholder_page(
+                "Operational logs reserved",
+                "The desktop log viewer is not implemented yet.",
+            ),
+        )
+        self._add_page("settings", self._build_settings_page())
+        layout.addWidget(self.page_stack, 1)
+
+        self.toast = Toast()
+        layout.addWidget(self.toast, alignment=Qt.AlignmentFlag.AlignHCenter)
+        return workspace
+
+    def _add_page(self, key: str, page: QWidget) -> None:
+        self._page_indexes[key] = self.page_stack.addWidget(page)
+
+    def _build_dashboard_page(self) -> QWidget:
+        return self._build_placeholder_page(
+            "Your automation command center",
+            "Device Fleet is ready. Workflow execution remains available through the backend only.",
+        )
+
+    def _build_placeholder_page(self, heading: str, message: str) -> QWidget:
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        card = QFrame()
+        card.setObjectName("glassCard")
+        card.setMinimumHeight(240)
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(28, 28, 28, 28)
+        card_layout.setSpacing(10)
+        eyebrow = QLabel("WORKSPACE")
+        eyebrow.setObjectName("sectionEyebrow")
+        title = QLabel(heading)
+        title.setObjectName("sectionTitle")
+        description = QLabel(message)
+        description.setObjectName("mutedText")
+        description.setWordWrap(True)
+        card_layout.addWidget(eyebrow)
+        card_layout.addWidget(title)
+        card_layout.addWidget(description)
+        card_layout.addStretch()
+        outer.addWidget(card)
+        outer.addStretch()
+        return page
+
+    def _build_devices_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
+
+        metrics = QHBoxLayout()
+        metrics.setSpacing(14)
+        self.connected_metric = MetricCard("Connected", "0", "neutral")
+        self.ready_metric = MetricCard("Ready", "0", "ready")
+        self.attention_metric = MetricCard("Attention", "0", "attention")
+        metrics.addWidget(self.connected_metric)
+        metrics.addWidget(self.ready_metric)
+        metrics.addWidget(self.attention_metric)
+        layout.addLayout(metrics)
+
+        connection_card = QFrame()
+        connection_card.setObjectName("glassCard")
+        connection_layout = QVBoxLayout(connection_card)
+        connection_layout.setContentsMargins(20, 17, 20, 17)
+        connection_layout.setSpacing(11)
+        connection_header = QHBoxLayout()
+        connection_title = QLabel("Connect device")
+        connection_title.setObjectName("sectionTitle")
+        connection_hint = QLabel("USB auto-detect · Wi-Fi via endpoint")
+        connection_hint.setObjectName("mutedText")
+        self.refresh_button = QPushButton("↻  Refresh Devices")
+        self.refresh_button.setAccessibleName("Refresh Android devices")
+        connection_header.addWidget(connection_title)
+        connection_header.addWidget(connection_hint)
+        connection_header.addStretch()
+        connection_header.addWidget(self.refresh_button)
+        connection_layout.addLayout(connection_header)
+
+        wifi_row = QHBoxLayout()
+        wifi_row.setSpacing(10)
         self.wifi_endpoint = QLineEdit()
-        self.wifi_endpoint.setPlaceholderText("192.168.1.44:5555")
+        self.wifi_endpoint.setPlaceholderText("192.168.x.x:5555")
+        self.wifi_endpoint.setAccessibleName("Android Wi-Fi endpoint")
         self.connect_wifi_button = QPushButton("Connect Wi-Fi")
+        self.connect_wifi_button.setObjectName("primaryButton")
         self.connect_wifi_button.clicked.connect(self._request_wifi_connection)
+        wifi_row.addWidget(self.wifi_endpoint, 1)
+        wifi_row.addWidget(self.connect_wifi_button)
+        connection_layout.addLayout(wifi_row)
         self.status_label = QLabel("Device discovery has not run")
+        self.status_label.setObjectName("mutedText")
+        connection_layout.addWidget(self.status_label)
+        layout.addWidget(connection_card)
+
+        table_card = QFrame()
+        table_card.setObjectName("tableCard")
+        table_layout = QVBoxLayout(table_card)
+        table_layout.setContentsMargins(1, 1, 1, 1)
+        table_layout.setSpacing(0)
         self.device_table = QTableWidget(0, 4)
         self.device_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.device_table.setHorizontalHeaderLabels(["Serial", "Model", "Connection", "State"])
+        self.device_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.device_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.device_table.setAlternatingRowColors(True)
+        self.device_table.setShowGrid(False)
+        self.device_table.verticalHeader().setVisible(False)
+        self.device_table.setHorizontalHeaderLabels(["Device", "Model", "Connection", "State"])
         self.device_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table_layout.addWidget(self.device_table)
+        layout.addWidget(table_card, 1)
+        return page
 
-        layout = QVBoxLayout()
-        layout.addWidget(self.refresh_button)
-        layout.addWidget(self.status_label)
-        wifi_row = QHBoxLayout()
-        wifi_row.addWidget(self.wifi_endpoint)
-        wifi_row.addWidget(self.connect_wifi_button)
-        layout.addLayout(wifi_row)
-        layout.addWidget(self.device_table)
-        container = QWidget()
-        container.setLayout(layout)
-        self.setCentralWidget(container)
+    def _build_settings_page(self) -> QWidget:
+        return self._build_placeholder_page(
+            "Appearance",
+            "Theme controls will appear here in this milestone.",
+        )
+
+    def _show_page(self, page_key: str) -> None:
+        title, subtitle = self._PAGE_META[page_key]
+        self.current_page_key = page_key
+        self.page_title.setText(title)
+        self.page_subtitle.setText(subtitle)
+        self.page_stack.setCurrentIndex(self._page_indexes[page_key])
+        for key, button in self.nav_buttons.items():
+            button.setChecked(key == page_key)
+        status_text, tone = self._page_status_for(page_key)
+        self.page_status.setText(f"●  {status_text}")
+        self.page_status.setProperty("tone", tone)
+
+    @staticmethod
+    def _page_status_for(page_key: str) -> tuple[str, str]:
+        if page_key == "devices":
+            return "Live device operations", "success"
+        if page_key == "settings":
+            return "Local preferences", "success"
+        if page_key == "dashboard":
+            return "Foundation ready", "success"
+        if page_key == "workflows":
+            return "Backend ready · visual builder not implemented", "warning"
+        return "Not implemented", "warning"
+
+    def apply_theme(self, theme: ThemeName, *, persist: bool = True) -> None:
+        self.current_theme = theme
+        self.setStyleSheet(build_stylesheet(theme))
+        if persist:
+            self._theme_store.save(theme)
 
     def _request_wifi_connection(self) -> None:
         endpoint = self.wifi_endpoint.text().strip()

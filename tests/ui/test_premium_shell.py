@@ -2,7 +2,19 @@ from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from toksobot.ui.components import MetricCard, NavButton, StatusBadge, ThemeCard, Toast
-from toksobot.ui.themes import ThemeName
+from toksobot.ui.main_window import MainWindow
+from toksobot.ui.themes import THEMES, ThemeName
+
+
+class MemoryThemeStore:
+    def __init__(self, theme: ThemeName = ThemeName.OBSIDIAN_AURORA) -> None:
+        self.theme = theme
+
+    def load(self) -> ThemeName:
+        return self.theme
+
+    def save(self, theme: ThemeName) -> None:
+        self.theme = theme
 
 
 def test_nav_button_exposes_page_and_checked_state(qtbot: QtBot) -> None:
@@ -56,3 +68,38 @@ def test_toast_can_show_and_clear_message(qtbot: QtBot) -> None:
     assert toast.property("tone") == "success"
     toast.clear_message()
     assert toast.isHidden()
+
+
+def test_shell_opens_device_fleet_and_navigates_to_settings(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
+
+    assert window.current_page_key == "devices"
+    assert window.page_title.text() == "Device Fleet"
+    assert window.nav_buttons["devices"].isChecked()
+
+    window.nav_buttons["settings"].click()
+
+    assert window.current_page_key == "settings"
+    assert window.page_title.text() == "Settings"
+    assert window.nav_buttons["settings"].isChecked()
+
+
+def test_shell_exposes_truthful_unavailable_pages(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
+
+    window.nav_buttons["workflows"].click()
+
+    assert "not implemented" in window.page_status.text().lower()
+    assert "backend" in window.page_status.text().lower()
+
+
+def test_shell_starts_with_restored_theme(qtbot: QtBot) -> None:
+    store = MemoryThemeStore(ThemeName.MIDNIGHT_STEEL)
+
+    window = MainWindow(store)
+    qtbot.addWidget(window)
+
+    assert window.current_theme is ThemeName.MIDNIGHT_STEEL
+    assert THEMES[ThemeName.MIDNIGHT_STEEL].accent in window.styleSheet()
