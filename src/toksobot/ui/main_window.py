@@ -232,29 +232,13 @@ class MainWindow(QMainWindow):
         self.workflow_start_button = QPushButton("▶  Start Workflow")
         self.workflow_start_button.setObjectName("primaryButton")
         self.workflow_start_button.setEnabled(False)
-        self.workflow_start_button.setStyleSheet(
-            "QPushButton { background-color: #2B66FF; color: white; border: none; "
-            "font-size: 8.5pt; min-height: 24px; max-height: 24px; padding: 0 10px; "
-            "border-radius: 4px; font-weight: bold; }\n"
-            "QPushButton:hover { background-color: #4780FF; }\n"
-            "QPushButton:disabled { background-color: rgba(43, 102, 255, 30); "
-            "color: rgba(255,255,255,30); }"
-        )
         self.workflow_start_button.clicked.connect(self._request_quick_workflow)
         layout.addWidget(self.workflow_start_button)
 
         # Stop Button
-        self.workflow_stop_button = QPushButton("Stop")
+        self.workflow_stop_button = QPushButton("■  Stop")
         self.workflow_stop_button.setObjectName("stopButton")
         self.workflow_stop_button.setEnabled(False)
-        self.workflow_stop_button.setStyleSheet(
-            "QPushButton { background-color: transparent; border: 1px solid #FF5675; "
-            "color: #FF5675; font-size: 8.5pt; min-height: 24px; max-height: 24px; "
-            "padding: 0 10px; border-radius: 4px; }\n"
-            "QPushButton:hover { background-color: rgba(255, 86, 117, 20); }\n"
-            "QPushButton:disabled { border-color: rgba(255, 86, 117, 30); "
-            "color: rgba(255, 86, 117, 30); }"
-        )
         self.workflow_stop_button.clicked.connect(self.quick_workflow_stop_requested.emit)
         layout.addWidget(self.workflow_stop_button)
 
@@ -439,7 +423,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar_brand_container)
         layout.addSpacing(10)
 
-        sections = [
+        # Section MAIN
+        layout.addWidget(self._make_sidebar_header("MAIN"))
+        main_sections = [
             ("dashboard", "Dashboard", "🏠"),
             ("devices", "Devices", "📱"),
             ("workflows", "Workflows", "⚡"),
@@ -447,7 +433,30 @@ class MainWindow(QMainWindow):
             ("runs", "Runs", "🚀"),
             ("logs", "Logs", "📋"),
         ]
-        for key, label, icon in sections:
+        for key, label, icon in main_sections:
+            layout.addWidget(self._make_nav_button(key, label, icon))
+
+        # Section TOOLS
+        layout.addWidget(self._make_sidebar_header("TOOLS"))
+        tools_sections = [
+            ("workflow_creator", "Workflow Creator", "🪄"),
+            ("csv_guide", "CSV Guide", "📄"),
+            ("template_center", "Template Center", "🏪"),
+            ("scheduler", "Scheduler", "📅"),
+            ("variables", "Variables", "⚗️"),
+            ("api_manager", "API Manager", "🔌"),
+        ]
+        for key, label, icon in tools_sections:
+            layout.addWidget(self._make_nav_button(key, label, icon))
+
+        # Section SYSTEM
+        layout.addWidget(self._make_sidebar_header("SYSTEM"))
+        system_sections = [
+            ("settings", "Settings", "⚙️"),
+            ("license", "License", "🔑"),
+            ("about", "About", "ℹ️"),
+        ]
+        for key, label, icon in system_sections:
             layout.addWidget(self._make_nav_button(key, label, icon))
 
         layout.addStretch()
@@ -457,9 +466,6 @@ class MainWindow(QMainWindow):
         divider.setObjectName("sidebarDivider")
         divider.setMaximumHeight(1)
         layout.addWidget(divider)
-        layout.addSpacing(4)
-
-        layout.addWidget(self._make_nav_button("settings", "Settings", "⚙"))
         layout.addSpacing(4)
 
         self.sidebar_badge = StatusBadge("Desktop ready", "success")
@@ -475,23 +481,37 @@ class MainWindow(QMainWindow):
 
         return sidebar
 
+    def _make_sidebar_header(self, text: str) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setObjectName("sidebarHeaderLabel")
+        lbl.setStyleSheet(
+            "font-size: 7.5pt; font-weight: bold; "
+            "margin-left: 12px; margin-top: 10px; margin-bottom: 4px;"
+        )
+        self.sidebar_headers.append(lbl)
+        return lbl
+
     def _toggle_sidebar(self) -> None:
         self.sidebar_collapsed = not self.sidebar_collapsed
         if self.sidebar_collapsed:
             self.sidebar_widget.setFixedWidth(54)
-            if hasattr(self, "sidebar_brand_container"):
+            if hasattr(self, "sidebar_brand_container") and self.sidebar_brand_container:
                 self.sidebar_brand_container.hide()
-            if hasattr(self, "sidebar_badge"):
+            if hasattr(self, "sidebar_badge") and self.sidebar_badge:
                 self.sidebar_badge.hide()
+            for header in self.sidebar_headers:
+                header.hide()
             for btn in self.nav_button_list:
                 btn.set_collapsed(True)
             self.collapse_btn.setText("▶")
         else:
             self.sidebar_widget.setFixedWidth(180)
-            if hasattr(self, "sidebar_brand_container"):
+            if hasattr(self, "sidebar_brand_container") and self.sidebar_brand_container:
                 self.sidebar_brand_container.show()
-            if hasattr(self, "sidebar_badge"):
+            if hasattr(self, "sidebar_badge") and self.sidebar_badge:
                 self.sidebar_badge.show()
+            for header in self.sidebar_headers:
+                header.show()
             for btn in self.nav_button_list:
                 btn.set_collapsed(False)
             self.collapse_btn.setText("◀")
@@ -519,31 +539,29 @@ class MainWindow(QMainWindow):
         self.page_stack.set_animations_enabled(False)
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())
-        self._add_page(
-            "workflows",
-            self._build_workflows_page(),
-        )
-        self._add_page(
-            "products",
-            self._build_placeholder_page(
-                "Product workspace reserved",
-                "Product ingestion and affiliate catalog actions are not implemented yet.",
-            ),
-        )
-        self._add_page(
-            "runs",
-            self._build_placeholder_page(
-                "Run monitoring reserved",
-                "Multi-device scheduling and platform execution are not implemented yet.",
-            ),
-        )
-        self._add_page(
-            "logs",
-            self._build_placeholder_page(
-                "Operational logs reserved",
-                "The desktop log viewer is not implemented yet.",
-            ),
-        )
+        self._add_page("workflows", self._build_workflows_page())
+
+        placeholders = [
+            ("products", "Product ingestion and affiliate catalog actions are not ready."),
+            ("runs", "Multi-device scheduling and platform execution are not implemented yet."),
+            ("logs", "The desktop log viewer is not implemented yet."),
+            ("workflow_creator", "Visual workflow builder workspace is reserved."),
+            ("csv_guide", "Product batch CSV catalog syntax rules are reserved."),
+            ("template_center", "Local and cloud workflow marketplace is reserved."),
+            ("scheduler", "Recurring fleet trigger plans are reserved."),
+            ("variables", "Global workflow parameters and secret stores are reserved."),
+            ("api_manager", "Upstream server sync endpoints are reserved."),
+            ("license", "Software serial validation and license terms are reserved."),
+            ("about", "Application engine build version info is reserved."),
+        ]
+        for key, description in placeholders:
+            self._add_page(
+                key,
+                self._build_placeholder_page(
+                    f"{key.replace('_', ' ').title()} Page",
+                    description
+                )
+            )
         self._add_page("settings", self._build_settings_page())
         layout.addWidget(self.page_stack, 1)
 

@@ -464,25 +464,37 @@ def build_stylesheet(name: ThemeName) -> str:
     QPushButton:focus {{ border: 1px solid {palette.accent}; }}
     QPushButton:disabled {{ color: {palette.text_muted}; border-color: {palette.border}; }}
     QPushButton#primaryButton {{
-        background: {palette.accent};
+        background-color: {palette.accent};
         color: white;
         border: none;
-        font-weight: 700;
+        font-size: 8.5pt;
+        min-height: 24px;
+        max-height: 24px;
+        padding: 0 10px;
+        border-radius: 4px;
+        font-weight: bold;
     }}
     QPushButton#primaryButton:hover {{
         background-color: {palette.accent_hover};
-        border: none;
+    }}
+    QPushButton#primaryButton:disabled {{
+        background-color: {palette.accent_soft};
+        color: {palette.text_muted};
     }}
     QPushButton#stopButton {{
-        background-color: rgba(239, 83, 80, 0.08);
-        color: {palette.danger};
-        border: 1px solid rgba(239, 83, 80, 0.20);
-        font-weight: 700;
+        background-color: transparent;
+        color: {palette.text};
+        border: 1px solid {palette.border_strong};
+        font-size: 8.5pt;
+        min-height: 24px;
+        max-height: 24px;
+        padding: 0 10px;
+        border-radius: 4px;
+        font-weight: bold;
     }}
     QPushButton#stopButton:hover {{
-        background-color: {palette.danger};
-        color: white;
-        border: none;
+        background-color: {palette.accent_soft};
+        border-color: {palette.accent};
     }}
     QPushButton#stopButton:disabled {{
         background-color: transparent;
