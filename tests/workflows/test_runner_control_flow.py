@@ -136,6 +136,18 @@ async def test_loop_processes_three_items_once_and_reopens_after_step_pause(
     assert completed.variables["seen"] == ("p1", "p2", "p3")
     assert action.calls == ["p1", "p2", "p3"]
     assert all("p1" not in repr(e.payload) for e in reopened.list_events("run"))
+    events = reopened.list_events("run")
+    for event_type in ("action.claimed", "action.completed"):
+        identities = [
+            (event.payload["node"], event.payload["loop_id"], event.payload["loop_index"])
+            for event in events
+            if event.event_type == event_type
+        ]
+        assert identities == [
+            ("record", "loop", 0),
+            ("record", "loop", 1),
+            ("record", "loop", 2),
+        ]
 
 
 @pytest.mark.asyncio
@@ -177,6 +189,12 @@ async def test_loop_retry_budget_resets_per_item(tmp_path: Path) -> None:
     run = await WorkflowRunner(repository, registry).resume("run")
     assert run.status is RunStatus.COMPLETED
     assert action.calls == [1, 1, 2, 2, 3, 3]
+    failures = [
+        (event.payload["loop_id"], event.payload["loop_index"])
+        for event in repository.list_events("run")
+        if event.event_type == "action.failed"
+    ]
+    assert failures == [("loop", 0), ("loop", 1), ("loop", 2)]
 
 
 @pytest.mark.asyncio

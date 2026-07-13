@@ -1024,6 +1024,9 @@ missing paths, and other non-sequences enter review without exposing values. Com
 completed merge-only frame and routes to `next_node`. A limit violation atomically enters review
 before the body. Per-iteration entry clears only the validated body action states, so claims and retry
 budgets are independent for each item while non-loop action state remains unchanged.
+Loop-body `action.claimed`, `action.failed`, and `action.completed` events include privacy-safe
+`loop_id` and exact nonnegative `loop_index` fields. Retries preserve the same identity and the next
+iteration receives the next index; item values are never added to lifecycle event payloads.
 
 `LoopNode.body_exit_node` is required in the strict schema-version-1 JSON representation. Validation
 requires an action-only deterministic body chain whose exit routes to the controller; nested and
@@ -1069,7 +1072,9 @@ Task 2 model invariants exist.
 
 Task 8 acceptance must pin a queued run to template version 1 after version 2 is added, exercise a
 privacy-safe condition and a three-item resumable loop, and assert no `_engine` state is exposed to
-action handlers. It must not claim a visual builder, scheduler, or TikTok/Google Flow integration.
+action handlers. It must assert distinct loop identities on action claim/completion events and the
+same identity across retries. It must not claim a visual builder, scheduler, or TikTok/Google Flow
+integration.
 
 - [ ] **Step 1: Write a failing end-to-end acceptance test**
 

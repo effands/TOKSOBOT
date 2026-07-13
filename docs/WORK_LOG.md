@@ -398,3 +398,13 @@ current scope; its focused contract was updated to Task 7. Fresh final evidence:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+### Task 7 loop action event identity review
+
+A focused RED run produced two expected failures because loop action lifecycle events had no
+iteration identity. Action claim, failure, uncertain-claim, retry-limit, and completion payloads now
+derive privacy-safe `loop_id` and zero-based `loop_index` from the active durable frame. All retries
+for an item share the same identity and later items advance the index; item values remain absent.
+Non-loop events omit both fields. The loop-route validation test also moved its exact diagnostic
+assertion outside the `pytest.raises` body, so missing `body_exit_node` route diagnostics are now
+actually checked.

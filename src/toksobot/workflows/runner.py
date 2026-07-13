@@ -116,13 +116,19 @@ class WorkflowRunner:
 
     async def _execute_action(self, run: WorkflowRun, node: ActionNode) -> WorkflowRun:
         while True:
+            execution_identity = _loop_execution_identity(run)
             attempts_used, in_flight, retry_not_before = _action_state(run, node.id)
             if in_flight is not None:
                 return self._transition(
                     run,
                     RunStatus.NEEDS_REVIEW,
                     "action.claim_uncertain",
-                    {"node": node.id, "attempt": attempts_used, "claim_id": in_flight},
+                    {
+                        "node": node.id,
+                        "attempt": attempts_used,
+                        "claim_id": in_flight,
+                        **execution_identity,
+                    },
                 )
             if retry_not_before is not None:
                 remaining = max(0.0, retry_not_before - self._clock())
@@ -148,6 +154,7 @@ class WorkflowRunner:
                         "attempt": attempts_used,
                         "error_type": "RetryLimit",
                         "message": "action retry budget was exhausted",
+                        **execution_identity,
                     },
                 )
 
@@ -157,7 +164,12 @@ class WorkflowRunner:
                 run,
                 RunStatus.RUNNING,
                 "action.claimed",
-                {"node": node.id, "attempt": attempt, "claim_id": claim_id},
+                {
+                    "node": node.id,
+                    "attempt": attempt,
+                    "claim_id": claim_id,
+                    **execution_identity,
+                },
                 variables=_action_variables(run, node.id, attempt, claim_id),
             )
             try:
@@ -182,7 +194,12 @@ class WorkflowRunner:
                         run,
                         RunStatus.NEEDS_REVIEW,
                         "action.claim_uncertain",
-                        {"node": node.id, "attempt": attempt, "claim_id": claim_id},
+                        {
+                            "node": node.id,
+                            "attempt": attempt,
+                            "claim_id": claim_id,
+                            **execution_identity,
+                        },
                     )
                 raise
             except Exception as error:
@@ -209,6 +226,7 @@ class WorkflowRunner:
                         "attempt": attempt,
                         "error_type": _error_type(error),
                         "message": _error_message(error),
+                        **execution_identity,
                     },
                     variables=_action_variables(
                         run, node.id, attempt, None, retry_not_before=retry_not_before
@@ -224,7 +242,12 @@ class WorkflowRunner:
                 run,
                 RunStatus.RUNNING,
                 "action.completed",
-                {"node": node.id, "attempt": attempt, "evidence": result.evidence},
+                {
+                    "node": node.id,
+                    "attempt": attempt,
+                    "evidence": result.evidence,
+                    **execution_identity,
+                },
                 current_node=node.next_node,
                 variables=completed_variables,
             )
@@ -329,6 +352,30 @@ def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonV
 
 def _user_variables(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonValue]:
     return _freeze_mapping({key: value for key, value in values.items() if key != "_engine"})
+
+
+def _loop_execution_identity(run: WorkflowRun) -> dict[str, JsonValue]:
+    engine = run.variables.get("_engine", {})
+    if not isinstance(engine, Mapping):
+        raise ValueError("invalid durable engine state")
+    loops = engine.get("loops", {})
+    if not isinstance(loops, Mapping):
+        raise ValueError("invalid durable loop state")
+    active: list[tuple[str, int]] = []
+    for loop_id, value in loops.items():
+        if not isinstance(loop_id, str) or not isinstance(value, Mapping):
+            raise ValueError("invalid durable loop frame")
+        if value.get("active") is True:
+            index = value.get("index")
+            if type(index) is not int or index < 0:
+                raise ValueError("invalid durable loop index")
+            active.append((loop_id, index))
+    if not active:
+        return {}
+    if len(active) != 1:
+        raise ValueError("ambiguous durable loop state")
+    loop_id, loop_index = active[0]
+    return {"loop_id": loop_id, "loop_index": loop_index}
 
 
 def _loop_frame(run: WorkflowRun, loop_id: str) -> Mapping[str, JsonValue] | None:

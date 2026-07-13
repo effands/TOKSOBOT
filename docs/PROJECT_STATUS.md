@@ -9,6 +9,8 @@ Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 7 adds durab
 bounded action-only loop bodies, per-iteration action claims/retry budgets, and exact positive
 `step_limit` pause/resume semantics on top of Task 6. Nested or overlapping loop bodies remain
 rejected. No visual workflow builder, scheduler, or platform automation is implemented by Task 7.
+Action lifecycle events inside a loop identify the controller and zero-based iteration without
+persisting the item value; non-loop action payloads retain their Task 6 shape.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 

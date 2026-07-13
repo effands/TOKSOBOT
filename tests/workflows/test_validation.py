@@ -90,11 +90,11 @@ def test_loop_body_and_next_routes_are_checked() -> None:
     with pytest.raises(WorkflowValidationError) as caught:
         validate_workflow(workflow)
 
-        assert caught.value.errors == (
-            "node 'loop' routes to missing node 'missing-body'",
-            "node 'loop' routes to missing node 'missing-exit'",
-            "node 'loop' routes to missing node 'missing-next'",
-        )
+    assert caught.value.errors == (
+        "node 'loop' routes to missing node 'missing-body'",
+        "node 'loop' routes to missing node 'missing-exit'",
+        "node 'loop' routes to missing node 'missing-next'",
+    )
 
 
 def test_validation_reports_key_id_mismatch_and_missing_end() -> None:
