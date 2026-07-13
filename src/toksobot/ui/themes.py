@@ -243,15 +243,45 @@ def build_stylesheet(name: ThemeName) -> str:
     QFrame#floatingPanelHeader:focus {{
         border: 1px solid {palette.accent};
     }}
+    QFrame#focusTopBar {{
+        background-color: {palette.accent};
+        border: none;
+    }}
+    QLabel#focusAlias {{
+        color: white;
+        font-size: 12pt;
+        font-weight: 750;
+    }}
+    QFrame#focusStatusBar {{
+        background-color: {palette.accent_soft};
+        border: none;
+        border-bottom: 1px solid {palette.border};
+    }}
+    QFrame#focusSideToolbar {{
+        background-color: {palette.panel_elevated};
+        border: none;
+        border-left: 1px solid {palette.border};
+    }}
     QPushButton#focusHeaderAction {{
         min-width: 38px;
         max-width: 40px;
         padding: 0;
     }}
     QPushButton#focusNavigationAction {{
-        min-width: 38px;
-        max-width: 40px;
+        min-width: 44px;
+        max-width: 44px;
+        min-height: 48px;
+        max-height: 48px;
         padding: 0;
+        border: none;
+        border-radius: 4px;
+        background-color: transparent;
+        color: {palette.text_muted};
+        font-size: 7pt;
+    }}
+    QPushButton#focusNavigationAction:hover {{
+        color: {palette.text};
+        background-color: {palette.accent_soft};
     }}
     QLabel#focusStatus {{ color: {palette.text_muted}; font-size: 8pt; }}
     QLabel#focusStatus[error="true"] {{ color: {palette.danger}; }}

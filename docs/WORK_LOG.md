@@ -975,3 +975,15 @@ Fresh verification:
 - Reproduced the missing `QComboBox` theme contract with a focused failing test.
 - Added explicit input and popup foreground/background styling for all three themes.
 - Focused verification: `19 passed in 0.45s`.
+
+## 2026-07-13 - Dense phone-first focused viewer
+
+- Reproduced the oversized card layout with RED contracts for controller padding, drag-rail height,
+  aspect-driven panel width, compact chrome, right-side toolbar width, and working vertical swipes.
+- Rebuilt the focused controller as compact top/status bars plus a full-height phone surface and a
+  48-pixel vertical action rail. Removed the bottom navigation row and large internal padding.
+- Added dynamic panel sizing from the live frame aspect ratio while reserving workspace room for
+  dragging. Visual inspection on the connected phone confirmed the screen fills the viewer body.
+- Focused verification: `63 passed in 0.82s`.
+- Final verification: `423 passed in 11.12s`; Ruff reported `All checks passed!`; mypy reported no
+  issues in 36 source files; `git diff --check` exited 0 with line-ending warnings only.

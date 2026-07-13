@@ -485,6 +485,11 @@ The workflow device/template combo boxes now use explicit theme foreground, pane
 selection, focus, and disabled-state colors. This fixes unreadable near-white text on the native
 white combo-box surface in dark themes.
 
+The focused phone controller now follows a dense phone-first viewer layout: zero controller
+padding, an 8-pixel drag rail, compact top/status bars, a screen-width calculation derived from the
+live phone aspect ratio, and a 48-pixel working side toolbar for Home, Tasks, Back, Swipe Up, and
+Swipe Down. The panel preserves movable workspace room instead of consuming the full canvas.
+
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is
 recorded in `docs/WORK_LOG.md`.

@@ -142,17 +142,21 @@ def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) ->
     layout = controller.layout()
 
     assert layout is not None
-    assert layout.contentsMargins() == QMargins(8, 8, 8, 8)
-    assert layout.spacing() == 6
+    assert layout.contentsMargins() == QMargins(0, 0, 0, 0)
+    assert layout.spacing() == 0
     controller.resize(800, 700)
     controller.show()
     QApplication.processEvents()
-    assert controller.close_button.geometry().bottom() < (
-        controller.screen_surface.geometry().top()
+    screen_top_left = controller.screen_surface.mapTo(controller, QPoint(0, 0))
+    screen_right = screen_top_left.x() + controller.screen_surface.width()
+    close_bottom = (
+        controller.close_button.mapTo(controller, QPoint(0, 0)).y()
+        + controller.close_button.height()
     )
-    assert controller.screen_surface.geometry().bottom() < (
-        controller.back_button.geometry().top()
-    )
+    back_left = controller.back_button.mapTo(controller, QPoint(0, 0)).x()
+
+    assert close_bottom <= screen_top_left.y()
+    assert screen_right <= back_left
 
 
 def test_focus_controller_exposes_status_mode_group_and_truthful_actions(

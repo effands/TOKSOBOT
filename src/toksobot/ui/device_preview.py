@@ -19,12 +19,14 @@ from toksobot.screens.models import (
     PointerCommand,
     ScreenSize,
     StreamMode,
+    SwipeCommand,
 )
 
 
 class ScreenSurface(QWidget):
     command_requested = Signal(object)
     focus_requested = Signal()
+    aspect_ratio_changed = Signal(float)
 
     def __init__(self, *, interactive: bool = True) -> None:
         super().__init__()
@@ -47,8 +49,12 @@ class ScreenSurface(QWidget):
         pixmap = QPixmap()
         if not pixmap.loadFromData(png_bytes) or pixmap.isNull():
             return False
+        previous_ratio = self.content_aspect_ratio
         self._pixmap = pixmap
         self._screen_size = ScreenSize(pixmap.width(), pixmap.height())
+        current_ratio = self.content_aspect_ratio
+        if current_ratio is not None and current_ratio != previous_ratio:
+            self.aspect_ratio_changed.emit(current_ratio)
         self.update()
         return True
 
@@ -233,12 +239,17 @@ class FocusController(QFrame):
         super().__init__()
         self.setObjectName("focusController")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        header = QHBoxLayout()
+        self.top_bar = QFrame()
+        self.top_bar.setObjectName("focusTopBar")
+        self.top_bar.setFixedHeight(42)
+        header = QHBoxLayout(self.top_bar)
+        header.setContentsMargins(8, 3, 5, 3)
+        header.setSpacing(4)
         self.alias_label = QLabel("Focused device")
-        self.alias_label.setObjectName("sectionTitle")
+        self.alias_label.setObjectName("focusAlias")
         header.addWidget(self.alias_label, 1)
         self.reconnect_button = QPushButton("↻")
         self.screenshot_button = QPushButton("▣")
@@ -252,13 +263,18 @@ class FocusController(QFrame):
             button.setObjectName("focusHeaderAction")
             button.setAccessibleName(description)
             button.setToolTip(description)
-            button.setFixedWidth(40)
+            button.setFixedSize(34, 34)
         header.addWidget(self.reconnect_button)
         header.addWidget(self.screenshot_button)
         header.addWidget(self.close_button)
-        layout.addLayout(header)
+        layout.addWidget(self.top_bar)
 
-        metadata = QHBoxLayout()
+        self.status_bar = QFrame()
+        self.status_bar.setObjectName("focusStatusBar")
+        self.status_bar.setFixedHeight(24)
+        metadata = QHBoxLayout(self.status_bar)
+        metadata.setContentsMargins(8, 0, 6, 0)
+        metadata.setSpacing(5)
         self.status_label = QLabel("Waiting for preview")
         self.status_label.setObjectName("focusStatus")
         metadata.addWidget(self.status_label, 1)
@@ -268,37 +284,47 @@ class FocusController(QFrame):
         self.group_checkbox = QCheckBox("Group")
         self.group_checkbox.setObjectName("focusGroupControl")
         self.group_checkbox.setAccessibleName("Include phone in group control")
-        layout.addLayout(metadata)
-        layout.addWidget(
-            self.group_checkbox, alignment=Qt.AlignmentFlag.AlignLeft
-        )
+        metadata.addWidget(self.group_checkbox)
+        layout.addWidget(self.status_bar)
         self.set_status("Waiting for preview")
         self.set_mode(StreamMode.ADB_FALLBACK)
 
+        body = QWidget()
+        body.setObjectName("focusBody")
+        body_layout = QHBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
         self.screen_surface = ScreenSurface()
-        self.screen_surface.setMinimumSize(180, 320)
-        layout.addWidget(self.screen_surface, 1)
+        self.screen_surface.setMinimumSize(120, 220)
+        body_layout.addWidget(self.screen_surface, 1)
 
-        navigation = QHBoxLayout()
-        self.back_button = QPushButton("←")
-        self.home_button = QPushButton("⌂")
-        self.recent_button = QPushButton("▣")
+        self.side_toolbar = QFrame()
+        self.side_toolbar.setObjectName("focusSideToolbar")
+        self.side_toolbar.setFixedWidth(48)
+        navigation = QVBoxLayout(self.side_toolbar)
+        navigation.setContentsMargins(2, 3, 2, 3)
+        navigation.setSpacing(2)
+        self.home_button = QPushButton("⌂\nHome")
+        self.recent_button = QPushButton("▦\nTask")
+        self.back_button = QPushButton("←\nBack")
+        self.up_button = QPushButton("↑\nUp")
+        self.down_button = QPushButton("↓\nDown")
         navigation_actions = (
-            (self.back_button, "Back"),
             (self.home_button, "Home"),
             (self.recent_button, "Recent apps"),
+            (self.back_button, "Back"),
+            (self.up_button, "Swipe up"),
+            (self.down_button, "Swipe down"),
         )
         for button, description in navigation_actions:
             button.setObjectName("focusNavigationAction")
             button.setAccessibleName(description)
             button.setToolTip(description)
-            button.setFixedWidth(40)
-        navigation.addStretch()
-        navigation.addWidget(self.back_button)
-        navigation.addWidget(self.home_button)
-        navigation.addWidget(self.recent_button)
-        navigation.addStretch()
-        layout.addLayout(navigation)
+            button.setFixedSize(44, 48)
+            navigation.addWidget(button)
+        navigation.addStretch(1)
+        body_layout.addWidget(self.side_toolbar)
+        layout.addWidget(body, 1)
 
         self.screen_surface.command_requested.connect(self.command_requested)
         self.back_button.clicked.connect(
@@ -309,6 +335,12 @@ class FocusController(QFrame):
         )
         self.recent_button.clicked.connect(
             lambda: self.command_requested.emit(NavigationCommand(NavigationKey.RECENT))
+        )
+        self.up_button.clicked.connect(
+            lambda: self.command_requested.emit(SwipeCommand(0.5, 0.75, 0.5, 0.25))
+        )
+        self.down_button.clicked.connect(
+            lambda: self.command_requested.emit(SwipeCommand(0.5, 0.25, 0.5, 0.75))
         )
         self.close_button.clicked.connect(self.close_requested)
         self.reconnect_button.clicked.connect(self.reconnect_requested)

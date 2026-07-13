@@ -1,4 +1,4 @@
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
 
@@ -15,7 +15,7 @@ class FloatingPanelHeader(QFrame):
         self.setObjectName("floatingPanelHeader")
         self.setAccessibleName("Phone control drag handle")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedHeight(24)
+        self.setFixedHeight(8)
         self.setCursor(Qt.CursorShape.SizeAllCursor)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -47,9 +47,11 @@ class FloatingFocusPanel(QFrame):
 
     closed = Signal()
 
-    _DEFAULT_WIDTH = 390
-    _DEFAULT_HEIGHT = 620
-    _EDGE_MARGIN = 18
+    _DEFAULT_HEIGHT = 720
+    _EDGE_MARGIN = 8
+    _DEFAULT_SCREEN_ASPECT = 9 / 19.5
+    _FIXED_CHROME_HEIGHT = 8 + 42 + 24
+    _TOOLBAR_WIDTH = 48
 
     def __init__(self, workspace: QWidget) -> None:
         super().__init__(workspace, Qt.WindowType.Widget)
@@ -69,6 +71,9 @@ class FloatingFocusPanel(QFrame):
         self.controller.close_button.setAccessibleName("Close phone control")
         self.controller.reconnect_button.setAccessibleName("Reconnect phone")
         layout.addWidget(self.controller, 1)
+        self.controller.screen_surface.aspect_ratio_changed.connect(
+            lambda _ratio: self._resize_to_workspace()
+        )
 
         self.controller.close_requested.connect(self.close_panel)
         self._workspace.installEventFilter(self)
@@ -99,6 +104,9 @@ class FloatingFocusPanel(QFrame):
         y = min(max(requested.y(), area.top()), maximum_y)
         self.move(x, y)
 
+    def minimumSizeHint(self) -> QSize:
+        return QSize(180, 300)
+
     def close_panel(self) -> None:
         if self.isHidden():
             return
@@ -115,7 +123,17 @@ class FloatingFocusPanel(QFrame):
 
     def _resize_to_workspace(self) -> None:
         area = self._workspace.contentsRect()
-        width = min(self._DEFAULT_WIDTH, max(1, area.width()))
-        height = min(self._DEFAULT_HEIGHT, max(1, area.height()))
+        available_width = max(1, area.width() - self._EDGE_MARGIN * 2)
+        available_height = max(1, area.height() - self._EDGE_MARGIN * 2)
+        height = min(self._DEFAULT_HEIGHT, max(1, available_height - 48))
+        body_height = max(1, height - self._FIXED_CHROME_HEIGHT)
+        ratio = (
+            self.controller.screen_surface.content_aspect_ratio
+            or self._DEFAULT_SCREEN_ASPECT
+        )
+        width = min(
+            available_width,
+            max(180, round(body_height * ratio) + self._TOOLBAR_WIDTH),
+        )
         self.resize(width, height)
         self.move_clamped(self.pos())

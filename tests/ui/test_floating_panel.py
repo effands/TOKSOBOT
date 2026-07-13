@@ -113,29 +113,42 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
         )
         buttons = tuple(button for button, _description in actions)
         navigation_actions = (
-            (controller.back_button, "Back"),
             (controller.home_button, "Home"),
             (controller.recent_button, "Recent apps"),
+            (controller.back_button, "Back"),
+            (controller.up_button, "Swipe up"),
+            (controller.down_button, "Swipe down"),
         )
         navigation_buttons = tuple(button for button, _description in navigation_actions)
 
-        assert panel.width() == 390
-        assert panel.minimumSizeHint().width() <= 390
+        assert panel.width() <= 340
+        assert panel.minimumSizeHint().width() <= panel.width()
         assert controller.alias_label.isVisibleTo(panel)
         assert controller.alias_label.width() > 0
-        assert controller.rect().contains(controller.alias_label.geometry())
+        alias_rect = controller.alias_label.rect().translated(
+            controller.alias_label.mapTo(controller, QPoint(0, 0))
+        )
+        assert controller.rect().contains(alias_rect)
         for button, description in actions:
             assert button.isVisibleTo(panel)
             assert button.accessibleName() == description
             assert button.toolTip() == description
             assert button.width() >= 32
             assert button.height() >= 32
-            assert controller.rect().contains(button.geometry())
-            assert not controller.alias_label.geometry().intersects(button.geometry())
+            button_rect = button.rect().translated(
+                button.mapTo(controller, QPoint(0, 0))
+            )
+            assert controller.rect().contains(button_rect)
+            assert not alias_rect.intersects(button_rect)
         assert not controller.screenshot_button.isEnabled()
         for index, button in enumerate(buttons):
+            button_rect = button.rect().translated(
+                button.mapTo(controller, QPoint(0, 0))
+            )
             assert all(
-                not button.geometry().intersects(other.geometry())
+                not button_rect.intersects(
+                    other.rect().translated(other.mapTo(controller, QPoint(0, 0)))
+                )
                 for other in buttons[index + 1 :]
             )
         for button, description in navigation_actions:
@@ -145,10 +158,18 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             assert button.width() >= 32
             assert button.height() >= 32
             assert button.width() >= button.sizeHint().width()
-            assert controller.rect().contains(button.geometry())
+            button_rect = button.rect().translated(
+                button.mapTo(controller, QPoint(0, 0))
+            )
+            assert controller.rect().contains(button_rect)
         for index, button in enumerate(navigation_buttons):
+            button_rect = button.rect().translated(
+                button.mapTo(controller, QPoint(0, 0))
+            )
             assert all(
-                not button.geometry().intersects(other.geometry())
+                not button_rect.intersects(
+                    other.rect().translated(other.mapTo(controller, QPoint(0, 0)))
+                )
                 for other in navigation_buttons[index + 1 :]
             )
 
@@ -205,7 +226,7 @@ def test_left_drag_uses_only_header_and_does_not_leak_to_workspace(qtbot: QtBot)
     workspace.show()
     panel = FloatingFocusPanel(workspace)
     panel.open_for("Phone 04")
-    panel.move_clamped(QPoint(80, 70))
+    panel.move_clamped(QPoint(80, 20))
     QApplication.processEvents()
     start = panel.pos()
 

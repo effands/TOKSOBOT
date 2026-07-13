@@ -1,4 +1,4 @@
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication, QStackedWidget
@@ -6,7 +6,13 @@ from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
-from toksobot.screens.models import NavigationCommand, NavigationKey, ScreenFrame, ScreenSize
+from toksobot.screens.models import (
+    NavigationCommand,
+    NavigationKey,
+    ScreenFrame,
+    ScreenSize,
+    SwipeCommand,
+)
 from toksobot.ui.control_wall import ControlWall, ScreenFleetController
 from toksobot.ui.floating_panel import FloatingFocusPanel
 from toksobot.ui.main_window import MainWindow
@@ -388,7 +394,9 @@ def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
     QApplication.processEvents()
 
     controller = window.dashboard_control_wall.floating_panel.controller
-    screen_rect = controller.screen_surface.geometry()
+    screen_rect = controller.screen_surface.rect().translated(
+        controller.screen_surface.mapTo(controller, QPoint(0, 0))
+    )
     controls = (
         controller.reconnect_button,
         controller.screenshot_button,
@@ -399,7 +407,51 @@ def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
     )
 
     assert controller.contentsRect().contains(screen_rect)
-    assert all(not screen_rect.intersects(button.geometry()) for button in controls)
+    control_rects = [
+        button.rect().translated(button.mapTo(controller, QPoint(0, 0)))
+        for button in controls
+    ]
+    assert all(not screen_rect.intersects(rect) for rect in control_rects)
+
+
+def test_focused_viewer_uses_dense_phone_first_layout(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1000, 700)
+    wall.set_devices([safe_device()])
+    wall.show()
+    wall.open_focus("SAFE-1")
+    wall.update_frame(
+        "SAFE-1", ScreenFrame(fake_png(120, 260), ScreenSize(120, 260), 1, 1.0)
+    )
+    QApplication.processEvents()
+
+    panel = wall.floating_panel
+    controller = panel.controller
+    margins = controller.layout().contentsMargins()
+
+    assert panel.drag_header.height() <= 10
+    assert panel.width() <= 340
+    assert margins.left() == margins.top() == margins.right() == margins.bottom() == 0
+    assert controller.top_bar.maximumHeight() <= 44
+    assert controller.status_bar.maximumHeight() <= 26
+    assert controller.side_toolbar.maximumWidth() <= 50
+    assert controller.screen_surface.height() > controller.top_bar.height() * 8
+
+
+def test_focus_side_toolbar_emits_working_vertical_swipes(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.set_devices([safe_device()])
+    wall.open_focus("SAFE-1")
+    requested = QSignalSpy(wall.command_requested)
+
+    wall.floating_panel.controller.up_button.click()
+    wall.floating_panel.controller.down_button.click()
+
+    assert requested.count() == 2
+    assert requested.at(0) == ["SAFE-1", SwipeCommand(0.5, 0.75, 0.5, 0.25)]
+    assert requested.at(1) == ["SAFE-1", SwipeCommand(0.5, 0.25, 0.5, 0.75)]
 
 
 def test_frame_updates_card_and_only_matching_focused_surface(qtbot: QtBot) -> None:
