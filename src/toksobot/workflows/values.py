@@ -19,7 +19,10 @@ class PathSyntaxError(ValueError):
     """Raised when a dotted path does not follow the supported grammar."""
 
 
-def _path_segments(path: str) -> tuple[str, ...]:
+def validate_path(path: str) -> tuple[str, ...]:
+    """Validate a nonempty path and return its decoded segments."""
+    if not isinstance(path, str):
+        raise TypeError("path must be a string")
     segments: list[str] = []
     segment: list[str] = []
     escaped = False
@@ -53,7 +56,7 @@ def resolve_value(data: Any, path: str) -> Any:
         return data
 
     current = data
-    for part in _path_segments(path):
+    for part in validate_path(path):
         if isinstance(current, Mapping) and part in current:
             current = current[part]
             continue

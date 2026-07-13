@@ -222,3 +222,24 @@ The final no-invocation RED test used a custom descriptor that counted attempts 
 `hasattr` or any other dynamic probe on the statically retrieved plugin object. After missing and
 identity checks it calls `inspect.isfunction` directly, and only a proven plain function is bound.
 The hostile descriptor is now rejected with a zero probe count.
+
+## 2026-07-13 - Versioned workflow and durable run persistence
+
+Task 5 began with `tests/workflows/test_sqlite_repository.py`. The required RED run failed during
+collection with `ModuleNotFoundError: No module named 'toksobot.workflows.sqlite_repository'`.
+The implementation added immutable run/event records, the repository protocol, a public path
+grammar validator, and a SQLite WAL adapter with canonical JSON and UTC timestamps.
+
+Persistence tests cover all four node tags and every Task 2 definition field, immutable v1/v2
+templates, strict corrupt-row rejection, definition/path validation before insertion, pinned queued
+runs, merge checkpoints with rollback on invalid nodes, deeply immutable run/event JSON, stable
+event sequence/timestamps across reopen, missing records, and deterministic alternating writes from
+two repository instances. No workflow runner or control execution was added.
+
+Fresh verification before handoff:
+
+- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `9 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `208 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 18 source files`.
+- `git diff --check` - exit code 0.

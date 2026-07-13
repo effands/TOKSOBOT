@@ -645,7 +645,7 @@ git commit -m "feat: add typed async workflow actions"
 - Create: `src/toksobot/workflows/sqlite_repository.py`
 - Create: `tests/workflows/test_sqlite_repository.py`
 
-- [ ] **Step 1: Write failing persistence tests**
+- [x] **Step 1: Write failing persistence tests**
 
 ```python
 # tests/workflows/test_sqlite_repository.py
@@ -690,15 +690,18 @@ def test_run_checkpoint_and_events_survive_reopen(tmp_path: Path) -> None:
     assert reopened.list_events("run-1")[0].event_type == "action.completed"
 ```
 
-- [ ] **Step 2: Run tests and verify repository modules are missing**
+- [x] **Step 2: Run tests and verify repository modules are missing**
 
 Run: `python -m pytest tests/workflows/test_sqlite_repository.py -v`
 
 Expected: collection fails because persistence modules are missing.
 
-- [ ] **Step 3: Implement protocols, JSON serialization, and SQLite schema**
+- [x] **Step 3: Implement protocols, JSON serialization, and SQLite schema**
 
-Define in `repositories.py` immutable `WorkflowRun` and `WorkflowEvent` dataclasses plus a `WorkflowRepository` protocol with the methods exercised above and `update_run_status()`.
+Define in `repositories.py` immutable `WorkflowRun` and `WorkflowEvent` dataclasses plus a
+`WorkflowRepository` protocol with `save_definition()`, `get_definition()`, `create_run()`,
+`get_run()`, merge-based `checkpoint()`, `update_run_status()`, `append_event()`, and
+`list_events()`.
 
 Implement `SQLiteWorkflowRepository` with:
 
@@ -729,9 +732,16 @@ CREATE TABLE IF NOT EXISTS workflow_events (
 );
 ```
 
-Use explicit node type tags (`action`, `condition`, `loop`, `end`) in serialized definitions. Use `json.dumps(..., sort_keys=True, separators=(",", ":"))` and UTC ISO timestamps. Each public write uses its own connection and transaction. Duplicate template versions raise `ValueError("workflow definition already exists")`; missing records raise `KeyError`.
+Use explicit node type tags (`action`, `condition`, `loop`, `end`) in serialized definitions and
+serialize every Task 2 field, including `schema_version`, retry policy, conditions, inputs, metadata,
+timeout, and loop bounds. Use `json.dumps(..., sort_keys=True, separators=(",", ":"))` and UTC ISO
+timestamps. Each public write uses its own connection and transaction. Duplicate template versions
+raise `ValueError("workflow definition already exists")`; missing records raise `KeyError`.
+Definitions are structurally validated and all condition/loop paths are grammar-preflighted before
+insertion. Runs are pinned by foreign key to an immutable definition version, checkpoints merge the
+supplied variables into existing durable variables, and events use stable AUTOINCREMENT ordering.
 
-- [ ] **Step 4: Run persistence and full workflow tests**
+- [x] **Step 4: Run persistence and full workflow tests**
 
 Run: `python -m pytest tests/workflows/test_sqlite_repository.py -v`
 
@@ -741,7 +751,7 @@ Run: `python -m ruff check .; python -m mypy src`
 
 Expected: both commands exit 0.
 
-- [ ] **Step 5: Commit durable persistence**
+- [x] **Step 5: Commit durable persistence**
 
 ```powershell
 git add src/toksobot/workflows/repositories.py src/toksobot/workflows/sqlite_repository.py tests/workflows/test_sqlite_repository.py

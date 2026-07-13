@@ -135,3 +135,21 @@ The Task 4 RED run failed during collection with `ModuleNotFoundError: No module
 'toksobot.workflows.actions'`. After implementation and editable installation, the focused suite
 passed with `47 passed`; the full offscreen suite passed with `199 passed`. Final Ruff, mypy, and
 diff-check evidence is recorded in `docs/WORK_LOG.md`.
+
+## Workflow Engine Task 5 - durable SQLite persistence
+
+Task 5 adds immutable workflow run and event values, a framework-independent repository protocol,
+and a SQLite adapter using WAL, foreign keys, per-write connections and transactions, canonical
+JSON, and UTC ISO timestamps. Definition versions are immutable and coexist by workflow ID/version;
+all Task 2 fields round-trip through explicit action, condition, loop, and end tags. Unknown or
+malformed serialized payloads are rejected through strict field checks and domain constructors.
+
+Definitions receive structural validation plus condition and loop path-grammar preflight before any
+insert. Runs must reference an existing definition and node, remain pinned to that version, begin
+queued, and checkpoint by merging supplied variables into existing durable variables. Events retain
+AUTOINCREMENT order and immutable payloads across repository reopen. This task does not implement or
+claim workflow runner, action execution, pause/resume control flow, or device automation behavior.
+
+Fresh Task 5 verification passed with `9 passed` in the focused persistence suite and `208 passed`
+in the complete offscreen suite. Ruff reported `All checks passed!`, mypy reported no issues in 18
+source files, and `git diff --check` exited 0.

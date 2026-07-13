@@ -1,0 +1,191 @@
+import json
+import sqlite3
+from dataclasses import FrozenInstanceError
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+from toksobot.workflows.models import (
+    ActionNode,
+    Condition,
+    ConditionNode,
+    EndNode,
+    LoopNode,
+    RetryPolicy,
+    RunStatus,
+    WorkflowDefinition,
+)
+from toksobot.workflows.sqlite_repository import SQLiteWorkflowRepository
+from toksobot.workflows.values import PathSyntaxError
+
+
+def example_workflow(version: int = 1) -> WorkflowDefinition:
+    return WorkflowDefinition(
+        workflow_id="wf-1",
+        name="Example",
+        version=version,
+        entry_node="start",
+        nodes={
+            "start": ActionNode(
+                id="start",
+                action_type="test.echo",
+                next_node="check",
+                inputs={"nested": {"values": [True, 2]}},
+                retry=RetryPolicy(max_attempts=3, delay_seconds=0.5, backoff_multiplier=2),
+                timeout_seconds=12,
+            ),
+            "check": ConditionNode(
+                id="check",
+                condition=Condition(path=r"result\.value", operator="equals", expected={"ok": [1]}),
+                when_true="loop",
+                when_false="end",
+            ),
+            "loop": LoopNode(
+                id="loop",
+                items_path="products.0",
+                item_name="product",
+                body_node="start",
+                next_node="end",
+                max_iterations=8,
+            ),
+            "end": EndNode(id="end"),
+        },
+        metadata={"deep": {"items": [None, 1.5]}},
+        schema_version=1,
+    )
+
+
+def test_definition_round_trip_preserves_every_field_and_versions(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    original = example_workflow()
+    repository.save_definition(original)
+    with pytest.raises(ValueError, match="already exists"):
+        repository.save_definition(original)
+    repository.save_definition(example_workflow(version=2))
+
+    loaded = repository.get_definition("wf-1", 1)
+    assert loaded == original
+    assert loaded.schema_version == 1
+    assert isinstance(loaded.nodes["start"], ActionNode)
+    assert isinstance(loaded.nodes["check"], ConditionNode)
+    assert isinstance(loaded.nodes["loop"], LoopNode)
+    assert isinstance(loaded.nodes["end"], EndNode)
+    assert loaded.nodes["start"].retry == RetryPolicy(3, 0.5, 2)
+    assert isinstance(loaded.metadata, MappingProxyType)
+    assert repository.get_definition("wf-1", 2).version == 2
+
+
+@pytest.mark.parametrize("bad_path", ["bad..path", "bad\\q", "bad\\"])
+def test_save_preflights_paths_before_inserting(tmp_path: Path, bad_path: str) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    workflow = WorkflowDefinition(
+        workflow_id="bad",
+        name="Bad path",
+        version=1,
+        entry_node="check",
+        nodes={
+            "check": ConditionNode(
+                id="check",
+                condition=Condition(path=bad_path, operator="exists"),
+                when_true="end",
+                when_false="end",
+            ),
+            "end": EndNode(id="end"),
+        },
+    )
+    with pytest.raises(PathSyntaxError):
+        repository.save_definition(workflow)
+    with pytest.raises(KeyError):
+        repository.get_definition("bad", 1)
+
+
+def test_run_checkpoint_events_are_immutable_and_survive_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    variables = {"product": {"id": "p-1"}}
+    run = repository.create_run("run-1", "wf-1", 1, "start", variables)
+    variables["product"]["id"] = "changed"
+    assert run.status is RunStatus.QUEUED
+    assert run.variables["product"]["id"] == "p-1"
+    with pytest.raises(TypeError):
+        run.variables["new"] = True  # type: ignore[index]
+    with pytest.raises(FrozenInstanceError):
+        run.status = RunStatus.RUNNING  # type: ignore[misc]
+
+    repository.checkpoint("run-1", "end", RunStatus.RUNNING, {"done": {"ok": True}})
+    payload = {"node": {"id": "start"}}
+    first = repository.append_event("run-1", "action.completed", payload)
+    payload["node"]["id"] = "changed"
+    second = repository.append_event("run-1", "run.progress", {})
+    with pytest.raises(TypeError):
+        first.payload["new"] = True  # type: ignore[index]
+
+    reopened = SQLiteWorkflowRepository(path)
+    loaded = reopened.get_run("run-1")
+    assert loaded.current_node == "end"
+    assert loaded.variables["product"]["id"] == "p-1"
+    assert loaded.variables["done"]["ok"] is True
+    events = reopened.list_events("run-1")
+    assert [event.sequence for event in events] == [first.sequence, second.sequence]
+    assert events[0].payload["node"]["id"] == "start"
+    assert events[0].created_at == first.created_at
+
+
+def test_create_run_and_checkpoint_validate_and_rollback(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    with pytest.raises(KeyError):
+        repository.create_run("missing", "none", 1, "start", {})
+    with pytest.raises(ValueError, match="current_node"):
+        repository.create_run("bad-node", "wf-1", 1, "absent", {})
+    repository.create_run("run", "wf-1", 1, "start", {"kept": True})
+    with pytest.raises(ValueError, match="current_node"):
+        repository.checkpoint("run", "absent", RunStatus.RUNNING, {"lost": True})
+    loaded = repository.get_run("run")
+    assert loaded.current_node == "start"
+    assert dict(loaded.variables) == {"kept": True}
+
+
+def test_missing_records_and_invalid_public_values_are_rejected(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    with pytest.raises(KeyError):
+        repository.get_definition("missing", 1)
+    with pytest.raises(KeyError):
+        repository.get_run("missing")
+    with pytest.raises(KeyError):
+        repository.list_events("missing")
+    with pytest.raises((TypeError, ValueError)):
+        repository.update_run_status("", RunStatus.RUNNING)
+
+
+def test_corrupt_or_unknown_serialized_definition_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        payload["nodes"]["end"]["type"] = "mystery"
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+    with pytest.raises(ValueError, match="node type"):
+        repository.get_definition("wf-1", 1)
+
+
+def test_two_instances_append_without_event_loss(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    first = SQLiteWorkflowRepository(path)
+    first.save_definition(example_workflow())
+    first.create_run("run", "wf-1", 1, "start", {})
+    second = SQLiteWorkflowRepository(path)
+    for index in range(10):
+        (first if index % 2 == 0 else second).append_event("run", "tick", {"index": index})
+    assert [event.payload["index"] for event in first.list_events("run")] == list(range(10))
