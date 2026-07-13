@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPushButton,
-    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -56,7 +55,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._theme_store = theme_store or _SessionThemeStore()
         self.current_theme = self._theme_store.load()
-        self.current_page_key = "devices"
+        self.current_page_key = "dashboard"
         self.nav_buttons: dict[str, NavButton] = {}
         self._page_indexes: dict[str, int] = {}
 
@@ -64,7 +63,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1080, 680)
         self.resize(1280, 800)
         self._build_shell()
-        self._show_page("devices")
+        self._show_page("dashboard")
         self.apply_theme(self.current_theme, persist=False)
 
     def _build_shell(self) -> None:
@@ -157,6 +156,10 @@ class MainWindow(QMainWindow):
         self.page_stack.setObjectName("pageStack")
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())
+        self.dashboard_refresh_button.clicked.connect(self.refresh_button.click)
+        self.dashboard_open_devices_button.clicked.connect(
+            lambda: self._show_page("devices")
+        )
         self._add_page(
             "workflows",
             self._build_placeholder_page(
@@ -196,10 +199,32 @@ class MainWindow(QMainWindow):
         self._page_indexes[key] = self.page_stack.addWidget(page)
 
     def _build_dashboard_page(self) -> QWidget:
-        return self._build_placeholder_page(
-            "Your automation command center",
-            "Device Fleet is ready. Workflow execution remains available through the backend only.",
-        )
+        self.dashboard_page = QWidget()
+        layout = QVBoxLayout(self.dashboard_page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        toolbar = QFrame()
+        toolbar.setObjectName("glassCard")
+        toolbar_layout = QHBoxLayout(toolbar)
+        toolbar_layout.setContentsMargins(16, 10, 16, 10)
+        self.dashboard_connected_label = QLabel("0 connected")
+        self.dashboard_ready_label = QLabel("0 ready")
+        self.dashboard_attention_label = QLabel("0 attention")
+        self.dashboard_refresh_button = QPushButton("Refresh Devices")
+        self.dashboard_open_devices_button = QPushButton("Open Devices")
+        toolbar_layout.addWidget(self.dashboard_connected_label)
+        toolbar_layout.addWidget(self.dashboard_ready_label)
+        toolbar_layout.addWidget(self.dashboard_attention_label)
+        toolbar_layout.addStretch()
+        toolbar_layout.addWidget(self.dashboard_refresh_button)
+        toolbar_layout.addWidget(self.dashboard_open_devices_button)
+        layout.addWidget(toolbar)
+
+        self.dashboard_control_wall = ControlWall()
+        self.control_wall = self.dashboard_control_wall
+        layout.addWidget(self.dashboard_control_wall, 1)
+        return self.dashboard_page
 
     def _build_placeholder_page(self, heading: str, message: str) -> QWidget:
         page = QWidget()
@@ -277,18 +302,6 @@ class MainWindow(QMainWindow):
         connection_layout.addWidget(self.status_label)
         layout.addWidget(connection_card)
 
-        mode_row = QHBoxLayout()
-        self.fleet_table_button = QPushButton("Fleet Table")
-        self.control_wall_button = QPushButton("Control Wall")
-        self.fleet_table_button.setCheckable(True)
-        self.control_wall_button.setCheckable(True)
-        self.fleet_table_button.setChecked(True)
-        mode_row.addWidget(self.fleet_table_button)
-        mode_row.addWidget(self.control_wall_button)
-        mode_row.addStretch()
-        layout.addLayout(mode_row)
-
-        self.devices_stack = QStackedWidget()
         self.fleet_table_panel = QFrame()
         self.fleet_table_panel.setObjectName("tableCard")
         table_layout = QVBoxLayout(self.fleet_table_panel)
@@ -311,23 +324,8 @@ class MainWindow(QMainWindow):
         self.empty_state.hide()
         table_layout.addWidget(self.device_table)
         table_layout.addWidget(self.empty_state)
-        self.control_wall = ControlWall()
-        self.devices_stack.addWidget(self.fleet_table_panel)
-        self.devices_stack.addWidget(self.control_wall)
-        self.fleet_table_button.clicked.connect(self._show_fleet_table)
-        self.control_wall_button.clicked.connect(self._show_control_wall)
-        layout.addWidget(self.devices_stack, 1)
+        layout.addWidget(self.fleet_table_panel, 1)
         return page
-
-    def _show_fleet_table(self) -> None:
-        self.devices_stack.setCurrentWidget(self.fleet_table_panel)
-        self.fleet_table_button.setChecked(True)
-        self.control_wall_button.setChecked(False)
-
-    def _show_control_wall(self) -> None:
-        self.devices_stack.setCurrentWidget(self.control_wall)
-        self.fleet_table_button.setChecked(False)
-        self.control_wall_button.setChecked(True)
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()
@@ -446,6 +444,7 @@ class MainWindow(QMainWindow):
         self.connected_metric.set_value(str(connected))
         self.ready_metric.set_value(str(ready))
         self.attention_metric.set_value(str(attention))
+        self._set_dashboard_summary(connected, ready, attention)
         self._set_status(f"{connected} device(s) detected · {ready} ready", "success")
         if devices:
             self.empty_state.hide()
@@ -460,6 +459,7 @@ class MainWindow(QMainWindow):
         self.connected_metric.set_value("0")
         self.ready_metric.set_value("0")
         self.attention_metric.set_value("0")
+        self._set_dashboard_summary(0, 0, 0)
         rendered = f"Discovery failed: {message}"
         self._set_status(rendered, "error")
         self._show_empty_state("Device discovery failed", "error")
@@ -487,6 +487,11 @@ class MainWindow(QMainWindow):
         self.empty_state.style().polish(self.empty_state)
         self.device_table.hide()
         self.empty_state.show()
+
+    def _set_dashboard_summary(self, connected: int, ready: int, attention: int) -> None:
+        self.dashboard_connected_label.setText(f"{connected} connected")
+        self.dashboard_ready_label.setText(f"{ready} ready")
+        self.dashboard_attention_label.setText(f"{attention} attention")
 
     def _set_status(self, message: str, tone: str) -> None:
         self.status_label.setText(message)

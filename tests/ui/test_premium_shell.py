@@ -89,13 +89,19 @@ def test_page_stack_uses_short_optional_fade(qtbot: QtBot) -> None:
     assert not stack.animations_enabled
 
 
-def test_shell_opens_device_fleet_and_navigates_to_settings(qtbot: QtBot) -> None:
+def test_shell_starts_on_dashboard_with_live_wall(qtbot: QtBot) -> None:
     window = MainWindow(MemoryThemeStore())
     qtbot.addWidget(window)
 
-    assert window.current_page_key == "devices"
-    assert window.page_title.text() == "Device Fleet"
-    assert window.nav_buttons["devices"].isChecked()
+    assert window.current_page_key == "dashboard"
+    assert window.nav_buttons["dashboard"].isChecked()
+    assert window.dashboard_control_wall is window.control_wall
+    assert window.page_stack.currentWidget() is window.dashboard_page
+
+
+def test_shell_navigates_from_dashboard_to_settings(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
 
     window.nav_buttons["settings"].click()
 

@@ -1,5 +1,5 @@
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QApplication, QStackedWidget
+from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
@@ -12,16 +12,58 @@ def safe_device(serial: str = "SAFE-1") -> AndroidDevice:
     return AndroidDevice(serial, DeviceState.ONLINE, ConnectionKind.USB, model="Test Phone")
 
 
-def test_devices_page_switches_between_table_and_control_wall(qtbot: QtBot) -> None:
+def test_devices_page_keeps_table_without_control_wall_switch(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+
+    window.nav_buttons["devices"].click()
+
+    assert window.device_table.isVisibleTo(window)
+    assert not hasattr(window, "devices_stack")
+    assert not hasattr(window, "fleet_table_button")
+    assert not hasattr(window, "control_wall_button")
+
+
+def test_dashboard_actions_refresh_and_open_devices(qtbot: QtBot) -> None:
     window = MainWindow()
     qtbot.addWidget(window)
 
-    window.control_wall_button.click()
+    with qtbot.waitSignal(window.refresh_button.clicked, timeout=1000):
+        window.dashboard_refresh_button.click()
+    window.dashboard_open_devices_button.click()
 
-    assert isinstance(window.devices_stack, QStackedWidget)
-    assert window.devices_stack.currentWidget() is window.control_wall
-    window.fleet_table_button.click()
-    assert window.devices_stack.currentWidget() is window.fleet_table_panel
+    assert window.current_page_key == "devices"
+
+
+def test_dashboard_summary_and_wall_follow_one_device_snapshot(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    devices = [safe_device("SAFE-1"), safe_device("SAFE-2")]
+
+    with qtbot.waitSignal(window.devices_changed, timeout=1000) as signal:
+        window.set_devices(devices)
+
+    assert signal.args == [devices]
+    assert window.dashboard_connected_label.text() == "2 connected"
+    assert window.dashboard_ready_label.text() == "2 ready"
+    assert window.dashboard_attention_label.text() == "0 attention"
+    assert window.dashboard_control_wall.card_count == 2
+
+
+def test_discovery_error_clears_dashboard_once(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.set_devices([safe_device()])
+
+    with qtbot.waitSignal(window.devices_changed, timeout=1000) as signal:
+        window.show_discovery_error("unavailable")
+
+    assert signal.args == [[]]
+    assert window.dashboard_connected_label.text() == "0 connected"
+    assert window.dashboard_ready_label.text() == "0 ready"
+    assert window.dashboard_attention_label.text() == "0 attention"
+    assert window.dashboard_control_wall.card_count == 0
 
 
 def test_discovered_devices_create_preview_cards_without_duplicates(qtbot: QtBot) -> None:
