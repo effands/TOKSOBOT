@@ -1,8 +1,53 @@
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QFrame,
+    QGraphicsOpacityEffect,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from toksobot.ui.themes import THEMES, ThemeName
+
+
+class AnimatedStackedWidget(QStackedWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.animation_duration = 180
+        self.animations_enabled = True
+        self._animation: QPropertyAnimation | None = None
+
+    def set_animations_enabled(self, enabled: bool) -> None:
+        self.animations_enabled = enabled
+
+    def setCurrentIndex(self, index: int) -> None:
+        if index == self.currentIndex() or not self.animations_enabled:
+            super().setCurrentIndex(index)
+            return
+        super().setCurrentIndex(index)
+        current = self.currentWidget()
+        if current is None:
+            return
+        effect = QGraphicsOpacityEffect(current)
+        current.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(self.animation_duration)
+        animation.setStartValue(0.28)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.finished.connect(lambda page=current: self._finish_animation(page))
+        self._animation = animation
+        animation.start()
+
+    def _finish_animation(self, page: QWidget) -> None:
+        effect = page.graphicsEffect()
+        if effect is not None:
+            effect.setEnabled(False)
+        self._animation = None
 
 
 class NavButton(QPushButton):

@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPushButton,
-    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -17,7 +16,14 @@ from PySide6.QtWidgets import (
 )
 
 from toksobot.devices.models import AndroidDevice, DeviceState
-from toksobot.ui.components import MetricCard, NavButton, StatusBadge, ThemeCard, Toast
+from toksobot.ui.components import (
+    AnimatedStackedWidget,
+    MetricCard,
+    NavButton,
+    StatusBadge,
+    ThemeCard,
+    Toast,
+)
 from toksobot.ui.theme_store import ThemeStore
 from toksobot.ui.themes import DEFAULT_THEME, THEMES, ThemeName, build_stylesheet
 
@@ -144,7 +150,7 @@ class MainWindow(QMainWindow):
         header.addWidget(self.page_status, alignment=Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(header)
 
-        self.page_stack = QStackedWidget()
+        self.page_stack = AnimatedStackedWidget()
         self.page_stack.setObjectName("pageStack")
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())

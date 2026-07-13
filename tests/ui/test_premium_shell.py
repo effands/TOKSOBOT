@@ -1,7 +1,14 @@
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from toksobot.ui.components import MetricCard, NavButton, StatusBadge, ThemeCard, Toast
+from toksobot.ui.components import (
+    AnimatedStackedWidget,
+    MetricCard,
+    NavButton,
+    StatusBadge,
+    ThemeCard,
+    Toast,
+)
 from toksobot.ui.main_window import MainWindow
 from toksobot.ui.themes import THEMES, ThemeName
 
@@ -68,6 +75,18 @@ def test_toast_can_show_and_clear_message(qtbot: QtBot) -> None:
     assert toast.property("tone") == "success"
     toast.clear_message()
     assert toast.isHidden()
+
+
+def test_page_stack_uses_short_optional_fade(qtbot: QtBot) -> None:
+    stack = AnimatedStackedWidget()
+    qtbot.addWidget(stack)
+
+    assert stack.animation_duration == 180
+    assert stack.animations_enabled
+
+    stack.set_animations_enabled(False)
+
+    assert not stack.animations_enabled
 
 
 def test_shell_opens_device_fleet_and_navigates_to_settings(qtbot: QtBot) -> None:
