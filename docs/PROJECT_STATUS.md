@@ -2,6 +2,23 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Compact floating phone control - Task 2
+
+The UI now has a reusable `FloatingFocusPanel` primitive for an internal, workspace-bounded phone
+control surface. It remains a child widget rather than an operating-system window, owns one reused
+`FocusController`, opens at a bounded workspace position, and can be moved only by its dedicated
+left-button drag header. Workspace resizing automatically shrinks and reclamps the panel, including
+areas smaller than its 390x620 preferred size. Close hides the panel, emits one lifecycle signal,
+and preserves the controller for reopening. Accessible names cover the panel, drag handle,
+controller, close action, and reconnect action.
+
+All three registered themes style the floating panel and drag header from their semantic palettes.
+Task 2 does not integrate this primitive into `ControlWall`; opening it from compact cards remains
+Task 3 scope. Focused RED failed during collection because `toksobot.ui.floating_panel` was absent.
+Focused GREEN passed with `10 passed`; adjacent floating-panel, preview, and Control Wall tests
+passed with `39 passed`. The complete offscreen suite then passed with `392 passed`. Fresh final
+Ruff, mypy, and diff-check evidence is recorded in `docs/WORK_LOG.md`.
+
 ## Dashboard phone wall verification
 
 Dashboard owns the single canonical live Control Wall. Its compact toolbar retains fleet counts,

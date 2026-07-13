@@ -228,6 +228,18 @@ def build_stylesheet(name: ThemeName) -> str:
         border: 1px solid {palette.border};
         border-radius: 16px;
     }}
+    QFrame#floatingFocusPanel {{
+        background-color: {palette.panel_elevated};
+        border: 1px solid {palette.border_strong};
+        border-radius: 14px;
+    }}
+    QFrame#floatingPanelHeader {{
+        background-color: {palette.accent_soft};
+        border: none;
+        border-bottom: 1px solid {palette.border};
+        border-top-left-radius: 13px;
+        border-top-right-radius: 13px;
+    }}
     QFrame#devicePreviewCard {{
         border-radius: 8px;
         padding: 0;

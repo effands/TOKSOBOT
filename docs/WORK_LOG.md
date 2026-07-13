@@ -1,5 +1,24 @@
 # Work log
 
+## 2026-07-13 - Workspace-bounded floating phone control primitive
+
+Compact floating phone control Task 2 followed a focused RED/GREEN cycle. The RED run stopped at
+collection with `ModuleNotFoundError: No module named 'toksobot.ui.floating_panel'`. The minimum
+implementation added an internal child `FloatingFocusPanel`, a dedicated left-drag header, one
+reused existing `FocusController`, complete-edge clamping, automatic workspace resize handling,
+hide-with-single-signal close behavior, safe event-filter ownership, accessible semantics, and
+semantic palette rules for all three themes. It deliberately does not integrate the panel into
+`ControlWall`; that remains Task 3.
+
+Fresh post-documentation verification:
+
+- `$env:PYTHONPATH='<worktree>\\src'; $env:QT_QPA_PLATFORM='offscreen'; python -m pytest tests/ui/test_floating_panel.py -q` - `10 passed in 0.11s`.
+- The same environment with `python -m pytest tests/ui/test_floating_panel.py tests/ui/test_device_preview.py tests/ui/test_control_wall.py -q` - `39 passed in 0.39s`.
+- The same environment with `python -m pytest -q` - `392 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Dashboard phone wall corrective review and refreshed handoff
 
 Three focused RED/GREEN follow-ups preceded this refreshed handoff. The wall now observes
