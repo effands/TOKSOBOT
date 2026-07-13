@@ -2,31 +2,32 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
-## Device Control Wall preview milestone
+## Dashboard phone wall verification
 
-The isolated `codex/device-control-wall` branch now contains the first verified live-control
-vertical slice. The Devices page switches between the existing Fleet Table and a responsive Control
-Wall with at most ten cards. Each card preserves the real phone aspect ratio, displays an explicit
-`ADB FALLBACK` badge, accepts tap/swipe input, and opens a focused controller on double-click. The
-focused view provides Back, Home, and Recent controls. Cards can be selected as a leader/follower
-group; commands are normalized per screen and incompatible or unavailable followers are skipped.
+Dashboard owns the single canonical live Control Wall. Its compact toolbar retains fleet counts,
+Refresh, and Devices actions within the supported window bounds. Preview cards remain bounded to
+190-220 px wide and 340-430 px high, begin at the upper-left, and reflow without stale placements.
+Focused mode keeps its header actions and Back, Home, and Recent controls outside the preview
+surface. Devices remains the connection workspace with visible refresh and Wi-Fi controls plus a
+read-only fleet table; it does not duplicate the phone wall.
 
-Every phone preview runs in its own Qt worker thread. Current preview capture uses guarded ADB
-`exec-out screencap -p`; controls use guarded ADB shell input through `AdbClient`, which remains the
-only subprocess boundary. Session shutdown waits for transport closure. The resolver detects
-whether `scrcpy` is installed but does not claim or activate an embedded scrcpy backend. Therefore
-the current fallback is intentionally low-rate polling, not high-FPS streaming.
+The final synthetic offscreen matrix covered one, four, and ten fictional devices plus focused mode
+under Obsidian Aurora, Midnight Steel, and Adaptive Frost. All 12 temporary PNGs stayed in Windows
+Temp outside the repository. Review found compact alignment, bounded single-card sizing, contained
+toolbar actions, readable unclipped labels, and separated focus controls in every theme; no stable
+defect required a code change.
 
-A synthetic native render matrix covered two-card and ten-card layouts under Obsidian Aurora,
-Midnight Steel, and Adaptive Frost. The temporary matrix stayed outside the repository and used
-fictional identifiers and generated frames. An aggregate-only authorized-device smoke test found
-one ready device, received a real in-memory preview frame, then exercised the composed Control Wall
-for four seconds: one card and one live preview were observed. No screenshot, serial, model,
-foreground content, or command payload was retained.
+An aggregate-only smoke through the composed application and existing ADB boundary observed one
+ready authorized device, one Dashboard card, and one live in-memory preview. Devices navigation,
+connection-control visibility, table visibility, and read-only behavior were all true. No device
+control input was sent, and no serial, model, screenshot, screen content, or command payload was
+stored or reported.
 
-The mandatory post-documentation verification is recorded in `docs/WORK_LOG.md`. This milestone
-does not implement Flow/Whisk generation, gallery-to-TikTok upload, yellow-cart product selection,
-caption/cover editing, account switching, automatic posting, or visual workflow authoring.
+Preview remains the guarded low-rate ADB screenshot fallback. `scrcpy` was not detected in this
+environment, and an embedded scrcpy backend is not implemented even when the executable is present.
+Automatic workflows, Android/platform actions, product ingestion, account switching, Flow/Whisk or
+TikTok/Shopee posting, and publishing remain unimplemented. Final gate evidence is recorded in
+`docs/WORK_LOG.md`.
 
 ## Premium desktop UI feature status
 
