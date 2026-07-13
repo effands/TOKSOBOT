@@ -5,8 +5,9 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 planning and documentation setup
-occur here. Workflow-engine features are planned but are not yet implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 2 now defines the
+framework-independent immutable workflow domain. Validation, persistence, checkpoint state,
+action execution, and the workflow runner remain planned and are not implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
@@ -66,3 +67,9 @@ The current planned milestone is the framework-independent workflow engine descr
 `docs/superpowers/plans/2026-07-13-workflow-engine.md`: versioned definitions, typed actions,
 sequencing/control flow, retry and timeout policy, checkpoints, evidence, and tests. Implementation
 will occur behind protocols before any TikTok-specific workflow is claimed.
+
+Task 2 verification on 2026-07-13 used the offscreen Qt platform. The focused workflow-model suite
+passed with `18 passed`; the complete suite passed with `72 passed`. `python -m ruff check .`
+reported `All checks passed!`, `python -m mypy src` reported no issues in 13 source files, and
+`git diff --check` exited 0. These results verify only the immutable domain models and existing
+milestone 1 behavior, not the remaining workflow-engine roadmap.

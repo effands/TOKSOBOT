@@ -66,3 +66,26 @@ A follow-up quality review identified that a single `Branch: main` label could m
 active feature worktree. A focused contract now distinguishes the integrated `main` baseline from
 the active `feature/workflow-engine` branch and verifies the completed/current plan roles in
 `AGENTS.md`. No workflow-engine implementation is claimed by this correction.
+
+## 2026-07-13 - Immutable workflow domain models
+
+Milestone 2 Task 2 began with a focused model test. Its RED run failed during collection with
+`ModuleNotFoundError: No module named 'toksobot.workflows'`. The implementation then added the
+framework-independent workflows package, exact run states, bounded retry policy, conditions,
+action/condition/loop/end nodes, recursive JSON values, and versioned workflow definitions.
+Constructor mappings are defensively copied and exposed read-only; tests cover source-dictionary
+aliasing, frozen dataclass fields, explicit routes, defaults, supported operators, and invalid
+retry, timeout, version, and loop limits.
+
+The first full-suite run exposed a pytest import-name collision between the existing device and new
+workflow `test_models.py` files. Packaging the workflow tests resolved that collection issue without
+changing production behavior. Fresh final verification was:
+
+- `python -m pytest tests/workflows/test_models.py -v` - `18 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `72 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 13 source files`.
+- `git diff --check` - exit code 0.
+
+No validation, persistence, checkpoint state, action execution, or runner behavior is claimed by
+this task.
