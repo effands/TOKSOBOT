@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from inspect import iscoroutinefunction
 from types import MappingProxyType
 from typing import Protocol
 
@@ -91,8 +92,11 @@ class ActionRegistry:
 
     def register(self, action_type: str, handler: ActionHandler) -> None:
         _require_nonempty_string(action_type, "action_type")
-        if not callable(getattr(handler, "execute", None)):
+        execute = getattr(handler, "execute", None)
+        if not callable(execute):
             raise TypeError("handler.execute must be callable")
+        if not iscoroutinefunction(execute):
+            raise TypeError("handler.execute must be an async function")
         if action_type in self._actions:
             raise ValueError(f"action {action_type!r} is already registered")
         self._actions[action_type] = handler

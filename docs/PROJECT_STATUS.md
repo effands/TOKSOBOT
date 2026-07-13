@@ -111,12 +111,13 @@ immutable tuple of validated nonblank strings, and plugin input typing exposes
 `Mapping[str, FrozenJsonValue]` so handlers cannot rely on mutable dictionaries. Result keys in the
 reserved `_engine` namespace are rejected.
 
-`ActionRegistry` validates nonblank action types and a callable `execute` boundary, rejects
-duplicates with a stable `ValueError`, and reports unknown actions with a stable `KeyError`. It does
-not invoke handlers during registration and does not implement persistence, retries, timeouts, or
-runner behavior. The development extras now include `pytest-asyncio>=0.25,<1`.
+`ActionRegistry` validates nonblank action types and requires `execute` to be a callable coroutine
+function declared with `async def`; synchronous methods and unsupported callable-object forms are
+rejected without invocation. It rejects duplicates with a stable `ValueError` and reports unknown
+actions with a stable `KeyError`. It does not implement persistence, retries, timeouts, or runner
+behavior. The development extras include `pytest-asyncio>=0.25,<1`.
 
 The Task 4 RED run failed during collection with `ModuleNotFoundError: No module named
 'toksobot.workflows.actions'`. After implementation and editable installation, the focused suite
-passed with `29 passed`; the full offscreen suite passed with `181 passed`. Final Ruff, mypy, and
+passed with `30 passed`; the full offscreen suite passed with `182 passed`. Final Ruff, mypy, and
 diff-check evidence is recorded in `docs/WORK_LOG.md`.

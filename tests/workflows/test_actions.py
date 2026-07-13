@@ -68,6 +68,18 @@ def test_registry_rejects_non_callable_execute_attribute() -> None:
         ActionRegistry().register("test.invalid", NonCallableExecute())  # type: ignore[arg-type]
 
 
+class SynchronousAction:
+    def execute(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        return ActionResult()
+
+
+def test_registry_rejects_synchronous_execute_with_stable_message() -> None:
+    with pytest.raises(TypeError, match=r"^handler\.execute must be an async function$"):
+        ActionRegistry().register("test.sync", SynchronousAction())  # type: ignore[arg-type]
+
+
 def test_action_context_is_immutable_and_deep_freezes_variables() -> None:
     source = {"nested": {"items": [1, {"ok": True}]}}
     context = ActionContext("run-1", "wf-1", 2, source)

@@ -532,6 +532,7 @@ Expected: collection fails because `toksobot.workflows.actions` is missing.
 ```python
 # src/toksobot/workflows/actions.py
 from dataclasses import dataclass, field
+from inspect import iscoroutinefunction
 from types import MappingProxyType
 from typing import Mapping, Protocol
 
@@ -569,6 +570,11 @@ class ActionRegistry:
         self._actions: dict[str, ActionHandler] = {}
 
     def register(self, action_type: str, handler: ActionHandler) -> None:
+        execute = getattr(handler, "execute", None)
+        if not callable(execute):
+            raise TypeError("handler.execute must be callable")
+        if not iscoroutinefunction(execute):
+            raise TypeError("handler.execute must be an async function")
         if action_type in self._actions:
             raise ValueError(f"action '{action_type}' is already registered")
         self._actions[action_type] = handler
