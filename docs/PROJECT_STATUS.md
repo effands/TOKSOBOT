@@ -5,10 +5,10 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 4 now adds typed immutable
-action contexts/results and an async action-handler registry to the existing immutable workflow
-models, structural graph validation, and safe condition values. Persistence, action invocation by a
-runner, checkpoints, and the workflow runner remain planned and are not implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 6 adds durable action and end-node
+execution on top of the immutable models, validation, action registry, and SQLite repository.
+Condition and loop execution, bounded control-flow semantics, and step limits remain planned for
+Task 7 and are not implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
@@ -181,3 +181,26 @@ splitting state and event writes.
 
 SQLite connection setup also closes a newly opened connection exactly once if either required
 PRAGMA fails, then re-raises the original setup error. This prevents a setup-time resource leak.
+
+## Workflow Engine Task 6 - durable action execution
+
+Task 6 adds `WorkflowRunner.resume()` for action and end nodes. It loads the run's pinned workflow
+version, uses revision compare-and-swap for every material state/event pair, retries bounded action
+attempts with deterministic injectable backoff sleep, enforces per-attempt async timeouts, validates
+runtime `ActionResult` values, merges successful outputs while advancing the checkpoint, and
+completes only at an `EndNode`.
+
+Queued runs emit `run.started`; waiting runs emit `run.resumed`; an already-running snapshot
+continues at its durable current node. Each failed attempt emits one atomic `action.failed`; the
+final failed attempt also sets `FAILED`, without a redundant `run.failed`. Successful attempts emit
+`action.completed` with validated evidence, and the end transition emits `run.completed`.
+
+Single-dollar string inputs resolve through the safe path grammar, while `$$` escapes a literal
+dollar. Handler inputs and literals are recursively immutable. Unknown actions, missing/malformed
+paths, wrong returns, and timeouts use the same sanitized failure path; messages are single-line and
+capped without tracebacks or input/context representations. Cancellation attempts an atomic
+`RUNNING` to `WAITING` `run.interrupted` checkpoint and always propagates `CancelledError`.
+
+Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
+control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is
+recorded in `docs/WORK_LOG.md`.

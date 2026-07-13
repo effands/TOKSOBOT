@@ -285,3 +285,28 @@ runner changes; split state mutation plus `append_event()` is not an authorized 
 A focused RED test used a fake SQLite connection whose PRAGMA setup raised and showed zero close
 calls. `_connect()` now closes the new connection exactly once before re-raising setup failures.
 The refreshed focused/full evidence above includes this resource-cleanup regression test.
+
+## 2026-07-13 - Durable workflow action execution
+
+Task 6 began with `tests/workflows/test_runner_actions.py`. The required RED run failed during
+collection with `ModuleNotFoundError: No module named 'toksobot.workflows.runner'`. The implementation
+then added action and end-node execution using the repository's atomic revision-CAS
+`transition_with_event()` boundary for every material state/event pair.
+
+Focused coverage verifies exact event and revision sequences, bounded retry counts and backoff
+delays, no final sleep, timeout normalization, unknown actions, wrong return types, missing and
+malformed input paths without plugin invocation, immutable literal/resolved inputs, `$$` escaping,
+sanitized single-line capped errors, evidence serialization, cancellation durability and
+propagation, waiting resume events, no replay after a successful checkpoint, stale-CAS propagation,
+terminal/review rejection, and the explicit unsupported control-node boundary.
+
+Task 6 executes only `ActionNode` and `EndNode`. Condition and loop evaluation, step limits, and
+broader manual-review policy remain Task 7 scope and are not claimed here.
+
+Fresh final verification:
+
+- `python -m pytest tests/workflows/test_runner_actions.py -q` - `13 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `245 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

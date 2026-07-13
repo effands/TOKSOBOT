@@ -873,8 +873,9 @@ Expected: collection fails because `WorkflowRunner` is missing.
 
 1. Load the durable run and its exact workflow version.
 2. Reject terminal runs with `ValueError`.
-3. Transition the run to `RUNNING` with `run.started` atomically only when resuming from `QUEUED`
-   or `WAITING`.
+3. Transition `QUEUED` to `RUNNING` with `run.started`, or `WAITING` to `RUNNING` with
+   `run.resumed`, atomically using the snapshot revision. Runs already in `RUNNING` continue from
+   their durable current node without another start event.
 4. For an `ActionNode`, resolve the handler and call it inside `asyncio.timeout(node.timeout_seconds)`.
 5. Retry at most `max_attempts`; sleep `delay_seconds * backoff_multiplier ** (attempt - 1)` between attempts.
 6. Append `action.failed` for every failed attempt with node, attempt, exception class, and sanitized message.
@@ -885,7 +886,15 @@ Expected: collection fails because `WorkflowRunner` is missing.
    without advancing.
 9. At `EndNode`, transition to `COMPLETED` with `run.completed` atomically.
 
-Inputs beginning with `$` resolve from run variables using `resolve_value`; other JSON inputs remain literal. Unknown actions or missing input paths fail the run through the same sanitized event path.
+Inputs beginning with one `$` resolve from run variables using `resolve_value`; `$$` escapes one
+leading dollar and other JSON inputs remain recursively copied immutable literals. Unknown actions,
+missing or malformed input paths, timeouts, and non-`ActionResult` returns fail through the same
+sanitized event path. Error messages are single-line and capped, without tracebacks or context/input
+representations. External cancellation atomically transitions the current action to `WAITING` with
+`run.interrupted` when its revision still wins, then always re-raises `CancelledError`.
+
+Task 6 does not execute `ConditionNode` or `LoopNode`. Encountering either atomically moves the run
+to `NEEDS_REVIEW` with `node.unsupported`; Task 7 owns their execution and broader resume policy.
 
 - [ ] **Step 4: Run action-runner and full tests**
 
