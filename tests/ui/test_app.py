@@ -1,11 +1,11 @@
 import threading
 from unittest.mock import patch
 
-from PySide6.QtCore import QThread
+from PySide6.QtCore import QRect, QThread
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from toksobot.app import DeviceController, build_window
+from toksobot.app import DeviceController, build_window, center_window
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.ui.main_window import MainWindow
 from toksobot.ui.themes import DEFAULT_THEME
@@ -87,6 +87,17 @@ def test_build_window_composes_persistent_theme_store(qtbot: QtBot) -> None:
             store_type.assert_called_once()
         finally:
             controller.shutdown()
+
+
+def test_center_window_places_frame_in_available_screen_geometry(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    screen_geometry = QRect(120, 80, 1600, 900)
+
+    center_window(window, screen_geometry)
+
+    assert window.frameGeometry().center() == screen_geometry.center()
 
 
 def test_refresh_button_requests_device_discovery(qtbot: QtBot) -> None:

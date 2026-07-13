@@ -21,7 +21,7 @@ dev = [
     "ruff>=0.9,<1",
 ]
 
-[project.scripts]
+[project.gui-scripts]
 toksobot = "toksobot.app:main"
 
 [tool.hatch.build.targets.wheel]

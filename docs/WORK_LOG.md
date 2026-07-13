@@ -581,3 +581,22 @@ Fresh post-documentation verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 22 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+## 2026-07-13 - GUI launcher and centered startup
+
+The reported startup reproduced two independent issues: the `[project.scripts]` entry generated a
+Windows console launcher, and `main()` showed the window without positioning it. TDD added a package
+contract requiring `[project.gui-scripts]` with no console script and a Qt geometry contract that
+centers the final frame inside an injected available-screen rectangle.
+
+The implementation now installs `toksobot.exe` as a Windows GUI launcher. Direct PE inspection of
+the reinstalled executable reported subsystem 2. `center_window()` selects the screen under the
+cursor, falls back to the primary screen, and moves the shown window so its frame center matches the
+available screen center. No device identity was added to tests or documentation.
+
+Fresh verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest` - `317 passed in 8.90s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 22 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

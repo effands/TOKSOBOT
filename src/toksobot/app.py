@@ -1,7 +1,8 @@
 import sys
 from typing import cast
 
-from PySide6.QtCore import QObject, QSettings, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QRect, QSettings, QThread, Signal, Slot
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication
 
 from toksobot.devices.adb_client import AdbClient
@@ -83,11 +84,24 @@ def build_window() -> tuple[MainWindow, DeviceController]:
     return window, controller
 
 
+def center_window(window: MainWindow, available_geometry: QRect | None = None) -> None:
+    geometry = available_geometry
+    if geometry is None:
+        screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
+        if screen is None:
+            return
+        geometry = screen.availableGeometry()
+    frame = window.frameGeometry()
+    frame.moveCenter(geometry.center())
+    window.move(frame.topLeft())
+
+
 def main() -> int:
     instance = QApplication.instance()
     application = cast(QApplication, instance) if instance is not None else QApplication(sys.argv)
     window, controller = build_window()
     application.aboutToQuit.connect(controller.shutdown)
     window.show()
+    center_window(window)
     controller.poll()
     return application.exec()

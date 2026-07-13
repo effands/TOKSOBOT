@@ -4,9 +4,8 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 
 ## Premium desktop UI feature status
 
-The premium desktop UI implementation is complete on the isolated
-`codex/premium-desktop-ui` feature branch and has not been merged or pushed. The branch is based on
-local `main` at `d7161d3`.
+The premium desktop UI implementation is integrated into local `main` through `e616194` and has not
+been pushed.
 
 Verified feature scope now includes a commercial-style PySide6 application shell, persistent left
 navigation, a polished Device Fleet page, connected/ready/attention metrics, distinct empty and
@@ -27,6 +26,13 @@ the review corrected compact theme-card copy before the final gate.
 Fresh pre-documentation verification passed with `315 passed`, `All checks passed!`, no mypy issues
 in 22 source files, and exit code 0 from `git diff --check`. The final post-documentation gate is
 recorded in `docs/WORK_LOG.md`.
+
+A startup follow-up replaces the console entry point with a Windows GUI entry point, so launching
+`toksobot.exe` no longer opens a CMD/Terminal window. The installed executable was inspected as PE
+subsystem 2. Startup also centers the window on the monitor containing the cursor, with a primary
+monitor fallback. Focused tests cover both the GUI entry-point metadata and exact centering against
+an injected available-screen rectangle. Fresh follow-up verification passed with `317 passed`,
+`All checks passed!`, no mypy issues in 22 source files, and exit code 0 from `git diff --check`.
 
 The visual workflow builder, Android inspector/recorder, Android actions, Google Labs/Whisk actions,
 TikTok or Shopee actions, product ingestion, account switching, publishing automation, and the
