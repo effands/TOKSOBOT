@@ -175,6 +175,8 @@ class LoopNode:
         _require_nonempty_string(self.id, "id")
         _require_nonempty_string(self.items_path, "items_path")
         _require_nonempty_string(self.item_name, "item_name")
+        if self.item_name.startswith(_ENGINE_KEY_PREFIX):
+            raise ValueError("item_name starting with '_engine' is reserved")
         _require_nonempty_string(self.body_node, "body_node")
         _require_nonempty_string(self.body_exit_node, "body_exit_node")
         _require_nonempty_string(self.next_node, "next_node")
@@ -205,15 +207,15 @@ class WorkflowDefinition:
     entry_node: str
     nodes: Mapping[str, WorkflowNode]
     metadata: Mapping[str, JsonValue] = field(default_factory=dict)
-    schema_version: int = 1
+    schema_version: int = 2
     def __post_init__(self) -> None:
         _require_nonempty_string(self.workflow_id, "workflow_id")
         _require_nonempty_string(self.name, "name")
         _require_nonempty_string(self.entry_node, "entry_node")
         object.__setattr__(self, "version", _require_positive_int(self.version, "version"))
         schema_version = _require_positive_int(self.schema_version, "schema_version")
-        if schema_version != 1:
-            raise ValueError("schema_version must be 1")
+        if schema_version not in {1, 2}:
+            raise ValueError("schema_version must be 1 or 2")
         object.__setattr__(self, "schema_version", schema_version)
         if not isinstance(self.nodes, Mapping):
             raise TypeError("nodes must be a mapping")

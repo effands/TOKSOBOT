@@ -63,7 +63,6 @@ def example_workflow(version: int = 1) -> WorkflowDefinition:
             "end": EndNode(id="end"),
         },
         metadata={"deep": {"items": [None, 1.5]}},
-        schema_version=1,
     )
 
 
@@ -77,7 +76,7 @@ def test_definition_round_trip_preserves_every_field_and_versions(tmp_path: Path
 
     loaded = repository.get_definition("wf-1", 1)
     assert loaded == original
-    assert loaded.schema_version == 1
+    assert loaded.schema_version == 2
     assert isinstance(loaded.nodes["start"], ActionNode)
     assert isinstance(loaded.nodes["check"], ConditionNode)
     assert isinstance(loaded.nodes["loop"], LoopNode)
@@ -188,6 +187,71 @@ def test_corrupt_or_unknown_serialized_definition_is_rejected(tmp_path: Path) ->
             (json.dumps(payload),),
         )
     with pytest.raises(ValueError, match="node type"):
+        repository.get_definition("wf-1", 1)
+
+
+def test_legacy_schema_one_loop_without_exit_migrates_on_read(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        payload["schema_version"] = 1
+        payload["nodes"]["loop"].pop("body_exit_node")
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+
+    loaded = repository.get_definition("wf-1", 1)
+    assert loaded.schema_version == 1
+    assert loaded.nodes["loop"].body_exit_node == loaded.nodes["loop"].body_node
+    assert DATABASE_SCHEMA_VERSION == 1
+
+
+def test_schema_two_loop_missing_exit_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        payload["schema_version"] = 2
+        payload["nodes"]["loop"].pop("body_exit_node")
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+    with pytest.raises(ValueError, match="loop node payload fields"):
+        repository.get_definition("wf-1", 1)
+
+
+def test_corrupt_reserved_loop_item_name_is_rejected_on_read(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        payload["nodes"]["loop"]["item_name"] = "_engine.item"
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+    with pytest.raises(ValueError, match="item_name.*reserved"):
         repository.get_definition("wf-1", 1)
 
 

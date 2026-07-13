@@ -131,7 +131,7 @@ def test_control_nodes_expose_explicit_routes() -> None:
     )
     loop = LoopNode(
         id="loop", items_path="products", item_name="product",
-        body_node="make", next_node="finish", max_iterations=100,
+        body_node="make", body_exit_node="make", next_node="finish", max_iterations=100,
     )
     assert action.next_node == "check"
     assert condition.when_true == "loop"
@@ -152,8 +152,7 @@ The model boundary is responsible for durable value integrity, not graph semanti
   public `freeze_json()` helper; reject unsupported values and non-string JSON object keys;
 - deep-freeze action input values, condition expected values, and workflow metadata values;
 - require exact, non-boolean positive integers for attempts, iterations, and template versions;
-  `schema_version` is independent, defaults to `1`, and must equal the only currently supported
-  schema version `1`;
+  `schema_version` is independent, supports legacy version `1`, and defaults to current version `2`;
 - require finite, non-boolean real values for delay, backoff, and timeout before applying bounds;
 - runtime-check the four condition operators and require nonblank identifiers, names, action types,
   routes, paths, item names, and top-level mapping keys;
@@ -275,10 +274,10 @@ class WorkflowDefinition:
     entry_node: str
     nodes: Mapping[str, WorkflowNode]
     metadata: Mapping[str, JsonValue] = field(default_factory=dict)
-    schema_version: int = 1
+    schema_version: int = 2
 
     def __post_init__(self) -> None:
-        # Validate lexical fields, exact positive version, schema_version == 1, Mapping containers,
+        # Validate lexical fields, exact positive version, schema_version in {1, 2}, Mapping containers,
         # node value types, and nonblank node keys; proxy nodes, reject blank/reserved metadata keys,
         # and deep-freeze metadata values. The class has __hash__ set to None.
         ...
@@ -749,6 +748,11 @@ unversioned databases containing user tables are rejected rather than guessed or
 timestamps are UTC-only. Definition reads repeat graph and path validation, and the atomic
 transition raises `ConcurrentRunUpdate` for a stale snapshot while rolling back state and event
 together on every failure.
+
+The SQLite database schema version is independent of workflow-definition `schema_version`.
+Definition schema 1 is legacy read compatibility: a loop missing `body_exit_node` migrates in memory
+to `body_exit_node=body_node`. Definition schema 2 is the current default and requires the explicit
+field. Serialization preserves the definition schema version; `PRAGMA user_version` remains 1.
 Schema compatibility verifies exact column types, nullability, primary-key positions, foreign keys,
 and event AUTOINCREMENT semantics. New runs start at revision 0 and each successful state mutation
 increments it once. Central transition rules reject illegal status changes and every mutation of a
@@ -1028,7 +1032,8 @@ Loop-body `action.claimed`, `action.failed`, and `action.completed` events inclu
 `loop_id` and exact nonnegative `loop_index` fields. Retries preserve the same identity and the next
 iteration receives the next index; item values are never added to lifecycle event payloads.
 
-`LoopNode.body_exit_node` is required in the strict schema-version-1 JSON representation. Validation
+`LoopNode.body_exit_node` is required in the current strict schema-version-2 JSON representation.
+Legacy schema-version-1 rows may omit it and migrate in memory to the single body entry. Validation
 requires an action-only deterministic body chain whose exit routes to the controller; nested and
 overlapping loop bodies are rejected for this milestone. Sequential disjoint loops remain valid.
 
@@ -1065,7 +1070,8 @@ git commit -m "feat: add resumable workflow control flow"
 - Create: `tests/workflows/test_milestone_acceptance.py`
 
 Task 8 documentation must describe the workflow-definition `schema_version` separately from the
-editable template `version`, including that only schema version `1` is currently supported. It must
+editable template `version`: schema `1` is legacy readable and schema `2` is the current default.
+It must also distinguish both from the unchanged SQLite database schema version `1`. It must
 also describe the recursively immutable JSON representation and reserved `_engine` user-key
 namespace. It must not claim graph validation, persistence, or execution merely because these
 Task 2 model invariants exist.

@@ -101,8 +101,9 @@ and workflow metadata. Source aliases and nested direct mutation attempts are co
 
 Runtime construction now rejects booleans/floats for exact integer fields, non-real or non-finite
 policy values, blank lexical fields and mapping keys, invalid condition operators, non-node mapping
-values, and user input/metadata keys beginning with `_engine`. `schema_version` defaults to `1` and
-is validated independently from the editable workflow template `version`. Mapping-backed action and
+values, and user input/metadata keys beginning with `_engine`. At that task boundary,
+`schema_version` defaulted to `1`; Task 7 later introduced schema `2` as the current default while
+retaining legacy schema `1` reads. It remains independent from editable template `version`. Mapping-backed action and
 workflow objects deliberately raise `TypeError` from `hash()`. The milestone plan's Task 2 model
 contract and Task 8 documentation checklist were updated accordingly.
 
@@ -408,3 +409,21 @@ for an item share the same identity and later items advance the index; item valu
 Non-loop events omit both fields. The loop-route validation test also moved its exact diagnostic
 assertion outside the `pytest.raises` body, so missing `body_exit_node` route diagnostics are now
 actually checked.
+
+### Task 7 template-schema and engine-namespace hardening
+
+A focused RED run produced six expected failures: the model still defaulted to definition schema 1,
+three `_engine`-prefixed loop item names were accepted, the legacy decoder rejected a missing exit,
+and corrupted reserved item state loaded. Workflow definitions now support exact schema versions 1
+and 2, default to schema 2, and preserve that version in JSON. Legacy schema-1 loop JSON may omit
+`body_exit_node` and migrates deterministically in memory to `body_node`; schema 2 rejects the same
+omission. SQLite `PRAGMA user_version` remains 1 and is independent. Loop item names starting with
+`_engine` are rejected in models and when corrupted definitions are decoded.
+
+Fresh verification:
+
+- `python -m pytest tests/workflows/test_models.py tests/workflows/test_validation.py tests/workflows/test_sqlite_repository.py tests/workflows/test_runner_control_flow.py -q` - `131 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `272 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

@@ -172,7 +172,7 @@ def _definition_to_data(value: WorkflowDefinition) -> dict[str, object]:
     }
 
 
-def _node_from_data(value: object) -> WorkflowNode:
+def _node_from_data(value: object, schema_version: int) -> WorkflowNode:
     if not isinstance(value, dict) or not isinstance(value.get("type"), str):
         raise ValueError("invalid node type")
     tag = value["type"]
@@ -205,16 +205,21 @@ def _node_from_data(value: object) -> WorkflowNode:
             when_false=data["when_false"],
         )
     if tag == "loop":
+        required = {
+            "type", "id", "items_path", "item_name", "body_node",
+            "body_exit_node", "next_node", "max_iterations",
+        }
+        if schema_version == 1 and "body_exit_node" not in value:
+            required.remove("body_exit_node")
         data = _exact(
             value,
-            {
-                "type", "id", "items_path", "item_name", "body_node",
-                "body_exit_node", "next_node", "max_iterations",
-            },
+            required,
             "loop node",
         )
         data = dict(data)
         data.pop("type")
+        if schema_version == 1 and "body_exit_node" not in data:
+            data["body_exit_node"] = data["body_node"]
         return LoopNode(**data)
     if tag == "end":
         data = _exact(value, {"type", "id"}, "end node")
@@ -238,7 +243,10 @@ def _definition_from_json(
             name=data["name"],
             version=data["version"],
             entry_node=data["entry_node"],
-            nodes={key: _node_from_data(node) for key, node in data["nodes"].items()},
+            nodes={
+                key: _node_from_data(node, data["schema_version"])
+                for key, node in data["nodes"].items()
+            },
             metadata=data["metadata"],
             schema_version=data["schema_version"],
         )

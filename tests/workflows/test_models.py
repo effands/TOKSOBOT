@@ -230,8 +230,8 @@ def test_real_fields_require_finite_non_boolean_numbers(value: object) -> None:
         )
 
 
-@pytest.mark.parametrize("schema_version", [True, 0, 2, 999, 1.0])
-def test_schema_version_supports_exact_integer_one_only(schema_version: object) -> None:
+@pytest.mark.parametrize("schema_version", [True, 0, 3, 999, 1.0])
+def test_schema_version_supports_exact_integer_one_and_two(schema_version: object) -> None:
     with pytest.raises((TypeError, ValueError), match="schema_version"):
         WorkflowDefinition(
             workflow_id="wf",
@@ -254,6 +254,20 @@ def test_schema_version_is_distinct_from_template_version() -> None:
     )
     assert workflow.version == 7
     assert workflow.schema_version == 1
+
+
+def test_current_template_schema_defaults_to_two() -> None:
+    workflow = WorkflowDefinition(
+        workflow_id="wf", name="Example", version=1, entry_node="end",
+        nodes={"end": EndNode("end")},
+    )
+    assert workflow.schema_version == 2
+
+
+@pytest.mark.parametrize("item_name", ["_engine", "_engine_state", "_engine.foo"])
+def test_loop_item_name_cannot_target_reserved_engine_state(item_name: str) -> None:
+    with pytest.raises(ValueError, match="item_name.*reserved"):
+        LoopNode("loop", "items", item_name, "body", "body", "end")
 
 
 @pytest.mark.parametrize(

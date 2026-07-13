@@ -11,6 +11,10 @@ bounded action-only loop bodies, per-iteration action claims/retry budgets, and 
 rejected. No visual workflow builder, scheduler, or platform automation is implemented by Task 7.
 Action lifecycle events inside a loop identify the controller and zero-based iteration without
 persisting the item value; non-loop action payloads retain their Task 6 shape.
+Workflow-definition schema version 2 is the current default and requires explicit loop exits.
+Legacy definition schema version 1 remains readable by migrating an omitted exit to the body entry.
+Both are independent of the unchanged SQLite database schema version 1. Loop item names beginning
+with `_engine` are rejected to protect durable engine state.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
@@ -76,7 +80,8 @@ the focused workflow-model suite passed with `72 passed`; the complete suite pas
 `126 passed`. `python -m ruff check .` reported `All checks passed!`, `python -m mypy src` reported
 no issues in 13 source files, and `git diff --check` exited 0. The model boundary now verifies deep
 JSON freezing, finite/exact numeric types, lexical invariants, the reserved `_engine` key prefix,
-schema version 1 as the only supported schema, nested domain types, mapping container boundaries,
+schema version 1 as the only supported schema at the Task 2 boundary (superseded by Task 7's
+schema-2 default and legacy schema-1 reader), nested domain types, mapping container boundaries,
 and true Python unhashability for mapping-backed domain objects. These results do not verify the
 remaining workflow-engine roadmap.
 
