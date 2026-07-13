@@ -111,13 +111,20 @@ immutable tuple of validated nonblank strings, and plugin input typing exposes
 `Mapping[str, FrozenJsonValue]` so handlers cannot rely on mutable dictionaries. Result keys in the
 reserved `_engine` namespace are rejected.
 
-`ActionRegistry` validates nonblank action types and requires `execute` to be a callable coroutine
-function declared with `async def`; synchronous methods and unsupported callable-object forms are
-rejected without invocation. It rejects duplicates with a stable `ValueError` and reports unknown
-actions with a stable `KeyError`. It does not implement persistence, retries, timeouts, or runner
-behavior. The development extras include `pytest-asyncio>=0.25,<1`.
+`ActionRegistry` validates nonblank action types and accepts only a handler instance whose `execute`
+is its bound instance method, declared with `async def`, with exactly two positional parameters
+named `context` and `inputs`; defaults on those two parameters are allowed. Handler classes,
+static/class methods, `AsyncMock`, `functools.partial`, callable objects, sync wrappers, variadic or
+renamed signatures, and extra parameters are rejected without invocation. It rejects duplicates
+with a stable `ValueError` and reports unknown actions with a stable `KeyError`.
+
+`ActionContext` and `ActionResult` are explicitly unhashable. Their variables/outputs equality is
+recursive and JSON-aware, so boolean leaves remain distinct from numeric leaves. Registration does
+not prove the eventual runtime return is an `ActionResult`; that invocation check remains Task 6
+runner responsibility. Persistence, retries, timeouts, and runner behavior remain unimplemented.
+The development extras include `pytest-asyncio>=0.25,<1`.
 
 The Task 4 RED run failed during collection with `ModuleNotFoundError: No module named
 'toksobot.workflows.actions'`. After implementation and editable installation, the focused suite
-passed with `30 passed`; the full offscreen suite passed with `182 passed`. Final Ruff, mypy, and
+passed with `42 passed`; the full offscreen suite passed with `194 passed`. Final Ruff, mypy, and
 diff-check evidence is recorded in `docs/WORK_LOG.md`.

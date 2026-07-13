@@ -72,14 +72,15 @@ def resolve_value(data: Any, path: str) -> Any:
     return current
 
 
-def _values_equal(left: Any, right: Any) -> bool:
+def json_equal(left: Any, right: Any) -> bool:
+    """Compare recursively frozen JSON values without conflating booleans and numbers."""
     if isinstance(left, Mapping) and isinstance(right, Mapping):
         return set(left) == set(right) and all(
-            _values_equal(left[key], right[key]) for key in left
+            json_equal(left[key], right[key]) for key in left
         )
     if _is_json_sequence(left) and _is_json_sequence(right):
         return len(left) == len(right) and all(
-            _values_equal(left_item, right_item)
+            json_equal(left_item, right_item)
             for left_item, right_item in zip(left, right, strict=True)
         )
     if isinstance(left, bool) or isinstance(right, bool):
@@ -107,5 +108,5 @@ def evaluate_condition(data: Any, condition: Condition) -> bool:
     if condition.operator == "not_exists":
         return False
     if condition.operator == "equals":
-        return _values_equal(value, condition.expected)
-    return not _values_equal(value, condition.expected)
+        return json_equal(value, condition.expected)
+    return not json_equal(value, condition.expected)

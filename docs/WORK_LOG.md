@@ -186,8 +186,24 @@ plugins or attempt schema/persistence/runner behavior.
 The editable development install added `pytest-asyncio 0.26.0`, satisfying the declared
 `pytest-asyncio>=0.25,<1` range. Fresh verification after the documentation update is listed below:
 
-- `python -m pytest tests/workflows/test_actions.py -v` - `30 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `182 passed`.
+- `python -m pytest tests/workflows/test_actions.py -v` - `42 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `194 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 16 source files`.
 - `git diff --check` - exit code 0.
+
+### Task 4 plugin-contract hardening
+
+A quality-review RED run produced 11 failures: handler classes, static methods, partials, mocks, and
+wrong-arity coroutine methods passed registration; action contexts/results were hashable; and their
+generated equality conflated nested `True` with `1`. The registry now accepts only a handler
+instance whose `execute` is its bound `async def` instance method with exactly two positional
+parameters named `context` and `inputs`. Defaults on those exact parameters are allowed; classes,
+static/class methods, `AsyncMock`, `functools.partial`, callable objects, sync wrappers, variadic or
+renamed signatures, and additional parameters are rejected.
+
+Both action value types now use the same explicit unhashable class-slot pattern as the workflow
+models. Their custom equality delegates variables/outputs to public recursive `json_equal`, which
+keeps boolean and numeric leaves distinct, then compares the remaining scalar identity/evidence
+fields. Registration still does not invoke plugins or validate their eventual return value; Task 6
+must require `ActionResult` at the invocation boundary. No persistence or runner was added.

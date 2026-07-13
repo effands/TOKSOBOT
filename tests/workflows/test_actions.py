@@ -1,11 +1,16 @@
-from collections.abc import Mapping
+from collections.abc import Hashable, Mapping
 from dataclasses import FrozenInstanceError
+from functools import partial
 from inspect import iscoroutinefunction
+from types import MappingProxyType
+from unittest.mock import AsyncMock
 
 import pytest
 
 from toksobot.workflows.actions import ActionContext, ActionRegistry, ActionResult
 from toksobot.workflows.models import FrozenJsonValue
+
+_EMPTY_INPUTS: Mapping[str, FrozenJsonValue] = MappingProxyType({})
 
 
 class EchoAction:
@@ -80,6 +85,84 @@ def test_registry_rejects_synchronous_execute_with_stable_message() -> None:
         ActionRegistry().register("test.sync", SynchronousAction())  # type: ignore[arg-type]
 
 
+class StaticAction:
+    @staticmethod
+    async def execute(
+        context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        return ActionResult()
+
+
+class CallableExecute:
+    async def __call__(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        return ActionResult()
+
+
+class CallableObjectAction:
+    def __init__(self) -> None:
+        self.execute = CallableExecute()
+
+
+class PartialAction:
+    def __init__(self) -> None:
+        self.execute = partial(EchoAction().execute)
+
+
+class MockAction:
+    def __init__(self) -> None:
+        self.execute = AsyncMock()
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [EchoAction, StaticAction(), CallableObjectAction(), PartialAction(), MockAction()],
+)
+def test_registry_requires_bound_instance_coroutine_method(handler: object) -> None:
+    with pytest.raises(TypeError, match="handler must provide a bound async execute method"):
+        ActionRegistry().register("test.invalid-shape", handler)  # type: ignore[arg-type]
+
+
+class MissingInputsAction:
+    async def execute(self, context: ActionContext) -> ActionResult:
+        return ActionResult()
+
+
+class ExtraRequiredAction:
+    async def execute(
+        self,
+        context: ActionContext,
+        inputs: Mapping[str, FrozenJsonValue],
+        required: str,
+    ) -> ActionResult:
+        return ActionResult()
+
+
+@pytest.mark.parametrize("handler", [MissingInputsAction(), ExtraRequiredAction()])
+def test_registry_rejects_wrong_execute_arity(handler: object) -> None:
+    with pytest.raises(
+        TypeError, match="handler.execute must accept exactly context and inputs"
+    ):
+        ActionRegistry().register("test.wrong-arity", handler)  # type: ignore[arg-type]
+
+
+class DefaultInputsAction:
+    async def execute(
+        self,
+        context: ActionContext,
+        inputs: Mapping[str, FrozenJsonValue] = _EMPTY_INPUTS,
+    ) -> ActionResult:
+        return ActionResult(outputs={"run": context.run_id, "count": len(inputs)})
+
+
+def test_registry_allows_defaults_on_the_exact_two_execute_parameters() -> None:
+    handler = DefaultInputsAction()
+    registry = ActionRegistry()
+    registry.register("test.defaults", handler)
+    assert registry.resolve("test.defaults") is handler
+
+
 def test_action_context_is_immutable_and_deep_freezes_variables() -> None:
     source = {"nested": {"items": [1, {"ok": True}]}}
     context = ActionContext("run-1", "wf-1", 2, source)
@@ -90,6 +173,26 @@ def test_action_context_is_immutable_and_deep_freezes_variables() -> None:
         context.variables["new"] = 1  # type: ignore[index]
     with pytest.raises(FrozenInstanceError):
         context.run_id = "changed"  # type: ignore[misc]
+
+
+def test_action_context_is_truly_unhashable() -> None:
+    context = ActionContext("run", "wf", 1, {})
+    assert ActionContext.__hash__ is None
+    assert not isinstance(context, Hashable)
+    with pytest.raises(TypeError):
+        hash(context)
+
+
+def test_action_context_equality_is_recursive_and_json_type_aware() -> None:
+    left = ActionContext("run", "wf", 1, {"nested": [{"value": True}]})
+    same = ActionContext("run", "wf", 1, {"nested": [{"value": True}]})
+    numeric = ActionContext("run", "wf", 1, {"nested": [{"value": 1}]})
+    other_run = ActionContext("other", "wf", 1, {"nested": [{"value": True}]})
+
+    assert left == same
+    assert left != numeric
+    assert left != other_run
+    assert left != object()
 
 
 @pytest.mark.parametrize("field,value", [("run_id", " "), ("workflow_id", "")])
@@ -128,6 +231,26 @@ def test_action_result_is_immutable_and_deep_freezes_outputs_and_evidence() -> N
     assert result.evidence == ("memory://one", "memory://two")
     with pytest.raises(TypeError):
         result.outputs["new"] = 1  # type: ignore[index]
+
+
+def test_action_result_is_truly_unhashable() -> None:
+    result = ActionResult()
+    assert ActionResult.__hash__ is None
+    assert not isinstance(result, Hashable)
+    with pytest.raises(TypeError):
+        hash(result)
+
+
+def test_action_result_equality_is_recursive_and_json_type_aware() -> None:
+    left = ActionResult({"nested": [{"value": True}]}, ("proof",))
+    same = ActionResult({"nested": [{"value": True}]}, ("proof",))
+    numeric = ActionResult({"nested": [{"value": 1}]}, ("proof",))
+    other_evidence = ActionResult({"nested": [{"value": True}]}, ("other",))
+
+    assert left == same
+    assert left != numeric
+    assert left != other_evidence
+    assert left != object()
 
 
 def test_action_result_rejects_non_mapping_outputs() -> None:

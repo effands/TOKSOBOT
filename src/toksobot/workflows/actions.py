@@ -1,12 +1,18 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from inspect import iscoroutinefunction
+from inspect import Parameter, iscoroutinefunction, signature
 from types import MappingProxyType
 from typing import Protocol
 
 from toksobot.workflows.models import FrozenJsonValue, freeze_json
+from toksobot.workflows.values import json_equal
 
 _ENGINE_KEY_PREFIX = "_engine"
+
+
+def _unhashable[T](cls: type[T]) -> type[T]:
+    type.__setattr__(cls, "__hash__", None)
+    return cls
 
 
 def _require_nonempty_string(value: object, field_name: str) -> str:
@@ -39,7 +45,8 @@ def _freeze_mapping(
     return MappingProxyType(frozen)
 
 
-@dataclass(frozen=True, slots=True)
+@_unhashable
+@dataclass(frozen=True, slots=True, eq=False)
 class ActionContext:
     run_id: str
     workflow_id: str
@@ -56,8 +63,18 @@ class ActionContext:
         )
         object.__setattr__(self, "variables", _freeze_mapping(self.variables, "variables"))
 
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, ActionContext)
+            and self.run_id == other.run_id
+            and self.workflow_id == other.workflow_id
+            and self.workflow_version == other.workflow_version
+            and json_equal(self.variables, other.variables)
+        )
 
-@dataclass(frozen=True, slots=True)
+
+@_unhashable
+@dataclass(frozen=True, slots=True, eq=False)
 class ActionResult:
     outputs: Mapping[str, FrozenJsonValue] = field(default_factory=dict)
     evidence: tuple[str, ...] = ()
@@ -79,6 +96,13 @@ class ActionResult:
             evidence.append(entry)
         object.__setattr__(self, "evidence", tuple(evidence))
 
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, ActionResult)
+            and json_equal(self.outputs, other.outputs)
+            and self.evidence == other.evidence
+        )
+
 
 class ActionHandler(Protocol):
     async def execute(
@@ -92,11 +116,28 @@ class ActionRegistry:
 
     def register(self, action_type: str, handler: ActionHandler) -> None:
         _require_nonempty_string(action_type, "action_type")
+        if isinstance(handler, type):
+            raise TypeError("handler must provide a bound async execute method")
         execute = getattr(handler, "execute", None)
         if not callable(execute):
             raise TypeError("handler.execute must be callable")
+        if getattr(execute, "__self__", None) is not handler:
+            raise TypeError("handler must provide a bound async execute method")
         if not iscoroutinefunction(execute):
             raise TypeError("handler.execute must be an async function")
+        execute_signature = signature(execute)
+        parameters = tuple(execute_signature.parameters.values())
+        valid_kinds = {Parameter.POSITIONAL_ONLY, Parameter.POSITIONAL_OR_KEYWORD}
+        if (
+            len(parameters) != 2
+            or tuple(parameter.name for parameter in parameters) != ("context", "inputs")
+            or any(parameter.kind not in valid_kinds for parameter in parameters)
+        ):
+            raise TypeError("handler.execute must accept exactly context and inputs")
+        try:
+            execute_signature.bind(object(), object())
+        except TypeError as error:
+            raise TypeError("handler.execute must accept exactly context and inputs") from error
         if action_type in self._actions:
             raise ValueError(f"action {action_type!r} is already registered")
         self._actions[action_type] = handler
