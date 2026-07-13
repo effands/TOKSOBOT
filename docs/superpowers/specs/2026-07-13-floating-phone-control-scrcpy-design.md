@@ -1,7 +1,7 @@
 # TOKSO BOT Compact Phone Wall and Low-Latency Control Design
 
 **Date:** 2026-07-13  
-**Status:** Approved in conversation; awaiting written-spec review  
+**Status:** Approved
 **Scope:** Windows desktop, Android devices over the existing USB/Wi-Fi ADB discovery boundary
 
 ## Goal
