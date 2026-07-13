@@ -43,16 +43,6 @@ class MainWindow(QMainWindow):
     devices_changed = Signal(list)
     quick_workflow_requested = Signal(str, str)
 
-    _PAGE_META = {
-        "dashboard": ("Dashboard", "Automation command center"),
-        "devices": ("Device Fleet", "Connect, inspect, and prepare Android devices"),
-        "workflows": ("Workflows", "Design and manage reusable automation templates"),
-        "products": ("Products", "Prepare affiliate product inputs and media"),
-        "runs": ("Runs", "Monitor automation execution across devices"),
-        "logs": ("Logs", "Review operational events and diagnostics"),
-        "settings": ("Settings", "Personalize TOKSO BOT for your workspace"),
-    }
-
     def __init__(self, theme_store: ThemeStore | None = None) -> None:
         super().__init__()
         self._theme_store = theme_store or _SessionThemeStore()
@@ -136,33 +126,14 @@ class MainWindow(QMainWindow):
         workspace = QWidget()
         workspace.setObjectName("ambientSurface")
         layout = QVBoxLayout(workspace)
-        layout.setContentsMargins(30, 22, 30, 24)
-        layout.setSpacing(18)
-
-        header = QHBoxLayout()
-        title_column = QVBoxLayout()
-        title_column.setSpacing(2)
-        self.page_title = QLabel()
-        self.page_title.setObjectName("pageTitle")
-        self.page_subtitle = QLabel()
-        self.page_subtitle.setObjectName("pageSubtitle")
-        title_column.addWidget(self.page_title)
-        title_column.addWidget(self.page_subtitle)
-        header.addLayout(title_column)
-        header.addStretch()
-        self.page_status = StatusBadge("Live device operations", "success")
-        header.addWidget(self.page_status, alignment=Qt.AlignmentFlag.AlignVCenter)
-        layout.addLayout(header)
+        layout.setContentsMargins(14, 12, 14, 14)
+        layout.setSpacing(10)
 
         self.page_stack = AnimatedStackedWidget()
         self.page_stack.setObjectName("pageStack")
         self.page_stack.set_animations_enabled(False)
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())
-        self.dashboard_refresh_button.clicked.connect(self.refresh_button.click)
-        self.dashboard_open_devices_button.clicked.connect(
-            lambda: self._show_page("devices")
-        )
         self._add_page(
             "workflows",
             self._build_workflows_page(),
@@ -202,68 +173,12 @@ class MainWindow(QMainWindow):
         self.dashboard_page = QWidget()
         layout = QVBoxLayout(self.dashboard_page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
-
-        self.dashboard_toolbar = QFrame()
-        self.dashboard_toolbar.setObjectName("dashboardFleetToolbar")
-        self.dashboard_toolbar.setMaximumHeight(58)
-        toolbar_layout = QHBoxLayout(self.dashboard_toolbar)
-        toolbar_layout.setContentsMargins(12, 7, 12, 7)
-        toolbar_layout.setSpacing(8)
-        (
-            self.dashboard_connected_summary,
-            self.dashboard_connected_label,
-            self.dashboard_connected_value,
-        ) = self._build_fleet_status_chip("Connected", "connected")
-        (
-            self.dashboard_ready_summary,
-            self.dashboard_ready_label,
-            self.dashboard_ready_value,
-        ) = self._build_fleet_status_chip("Ready", "ready")
-        (
-            self.dashboard_attention_summary,
-            self.dashboard_attention_label,
-            self.dashboard_attention_value,
-        ) = self._build_fleet_status_chip("Attention", "attention")
-        self.dashboard_refresh_button = QPushButton("Refresh")
-        self.dashboard_refresh_button.setAccessibleName("Refresh Android devices")
-        self.dashboard_refresh_button.setToolTip("Refresh Android devices")
-        self.dashboard_open_devices_button = QPushButton("Devices")
-        self.dashboard_open_devices_button.setAccessibleName("Open Devices page")
-        self.dashboard_open_devices_button.setToolTip("Open Devices page")
-        toolbar_layout.addWidget(self.dashboard_connected_summary)
-        toolbar_layout.addWidget(self.dashboard_ready_summary)
-        toolbar_layout.addWidget(self.dashboard_attention_summary)
-        toolbar_layout.addStretch()
-        toolbar_layout.addWidget(self.dashboard_refresh_button)
-        toolbar_layout.addWidget(self.dashboard_open_devices_button)
-        layout.addWidget(self.dashboard_toolbar)
+        layout.setSpacing(0)
 
         self.dashboard_control_wall = ControlWall()
         self.control_wall = self.dashboard_control_wall
         layout.addWidget(self.dashboard_control_wall, 1)
         return self.dashboard_page
-
-    def _build_fleet_status_chip(
-        self, label_text: str, tone: str
-    ) -> tuple[QFrame, QLabel, QLabel]:
-        chip = QFrame()
-        chip.setObjectName("fleetStatusChip")
-        chip.setProperty("tone", tone)
-        chip.setAccessibleName(f"{label_text}: 0")
-        chip_layout = QHBoxLayout(chip)
-        chip_layout.setContentsMargins(7, 4, 7, 4)
-        chip_layout.setSpacing(4)
-
-        value = QLabel("0")
-        value.setObjectName("fleetStatusValue")
-        value.setAccessibleName(f"{label_text} count")
-        label = QLabel(label_text)
-        label.setObjectName("fleetStatusLabel")
-        label.setAccessibleName(f"{label_text} status")
-        chip_layout.addWidget(value)
-        chip_layout.addWidget(label)
-        return chip, label, value
 
     def _build_placeholder_page(self, heading: str, message: str) -> QWidget:
         page = QWidget()
@@ -505,28 +420,10 @@ class MainWindow(QMainWindow):
         return page
 
     def _show_page(self, page_key: str) -> None:
-        title, subtitle = self._PAGE_META[page_key]
         self.current_page_key = page_key
-        self.page_title.setText(title)
-        self.page_subtitle.setText(subtitle)
         self.page_stack.setCurrentIndex(self._page_indexes[page_key])
         for key, button in self.nav_buttons.items():
             button.setChecked(key == page_key)
-        status_text, tone = self._page_status_for(page_key)
-        self.page_status.setText(f"●  {status_text}")
-        self.page_status.setProperty("tone", tone)
-
-    @staticmethod
-    def _page_status_for(page_key: str) -> tuple[str, str]:
-        if page_key == "devices":
-            return "Live device operations", "success"
-        if page_key == "settings":
-            return "Local preferences", "success"
-        if page_key == "dashboard":
-            return "Foundation ready", "success"
-        if page_key == "workflows":
-            return "Backend ready · visual builder not implemented", "warning"
-        return "Not implemented", "warning"
 
     def apply_theme(self, theme: ThemeName, *, persist: bool = True) -> None:
         self.current_theme = theme
@@ -563,7 +460,6 @@ class MainWindow(QMainWindow):
         self.connected_metric.set_value(str(connected))
         self.ready_metric.set_value(str(ready))
         self.attention_metric.set_value(str(attention))
-        self._set_dashboard_summary(connected, ready, attention)
         self._set_status(f"{connected} device(s) detected · {ready} ready", "success")
         if devices:
             self.empty_state.hide()
@@ -593,7 +489,6 @@ class MainWindow(QMainWindow):
         self.connected_metric.set_value("0")
         self.ready_metric.set_value("0")
         self.attention_metric.set_value("0")
-        self._set_dashboard_summary(0, 0, 0)
         rendered = f"Discovery failed: {message}"
         self._set_status(rendered, "error")
         self._show_empty_state("Device discovery failed", "error")
@@ -621,16 +516,6 @@ class MainWindow(QMainWindow):
         self.empty_state.style().polish(self.empty_state)
         self.device_table.hide()
         self.empty_state.show()
-
-    def _set_dashboard_summary(self, connected: int, ready: int, attention: int) -> None:
-        summaries = (
-            (self.dashboard_connected_summary, self.dashboard_connected_value, connected),
-            (self.dashboard_ready_summary, self.dashboard_ready_value, ready),
-            (self.dashboard_attention_summary, self.dashboard_attention_value, attention),
-        )
-        for chip, value_label, count in summaries:
-            value_label.setText(str(count))
-            chip.setAccessibleName(f"{value_label.accessibleName()}: {count}")
 
     def _set_status(self, message: str, tone: str) -> None:
         self.status_label.setText(message)

@@ -170,18 +170,23 @@ def test_shell_navigates_from_dashboard_to_settings(qtbot: QtBot) -> None:
     window.nav_buttons["settings"].click()
 
     assert window.current_page_key == "settings"
-    assert window.page_title.text() == "Settings"
     assert window.nav_buttons["settings"].isChecked()
+    assert window.page_stack.currentWidget() is window.page_stack.widget(
+        window._page_indexes["settings"]
+    )
 
 
-def test_shell_exposes_truthful_unavailable_pages(qtbot: QtBot) -> None:
+def test_shell_workflows_opens_content_without_redundant_status_header(
+    qtbot: QtBot,
+) -> None:
     window = MainWindow(MemoryThemeStore())
     qtbot.addWidget(window)
 
     window.nav_buttons["workflows"].click()
 
-    assert "not implemented" in window.page_status.text().lower()
-    assert "backend" in window.page_status.text().lower()
+    assert window.current_page_key == "workflows"
+    assert window.workflow_template_combo.currentData() == "tiktok.gallery"
+    assert not hasattr(window, "page_status")
 
 
 def test_shell_starts_with_restored_theme(qtbot: QtBot) -> None:

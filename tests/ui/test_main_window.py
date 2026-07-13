@@ -1,6 +1,3 @@
-from itertools import pairwise
-
-import pytest
 from PySide6.QtWidgets import QAbstractItemView
 from pytestqt.qtbot import QtBot
 
@@ -14,6 +11,20 @@ def test_window_device_table_is_read_only(qtbot: QtBot) -> None:
     qtbot.addWidget(window)
 
     assert window.device_table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
+
+
+def test_workspace_uses_sidebar_as_the_only_page_header(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    assert not hasattr(window, "page_title")
+    assert not hasattr(window, "page_subtitle")
+    assert not hasattr(window, "page_status")
+    assert not hasattr(window, "dashboard_toolbar")
+    assert window.dashboard_page.layout().count() == 1
+    assert window.dashboard_page.layout().itemAt(0).widget() is window.control_wall
+    assert window.devices_page.isAncestorOf(window.refresh_button)
+    assert window.devices_page.isAncestorOf(window.connected_metric)
 
 
 def test_workflow_page_runs_saved_template_on_selected_ready_device(qtbot: QtBot) -> None:
@@ -133,72 +144,3 @@ def test_devices_uses_compact_metrics_and_spacing(qtbot: QtBot) -> None:
     assert window.attention_metric.value_label.text() == "0"
 
 
-def test_dashboard_toolbar_is_compact_and_keeps_actions(qtbot: QtBot) -> None:
-    window = MainWindow()
-    qtbot.addWidget(window)
-
-    assert window.dashboard_toolbar.objectName() == "dashboardFleetToolbar"
-    assert window.dashboard_toolbar.maximumHeight() <= 58
-    assert window.dashboard_refresh_button.text() == "Refresh"
-    assert window.dashboard_open_devices_button.text() == "Devices"
-
-
-def test_dashboard_summaries_use_accessible_semantic_chips(qtbot: QtBot) -> None:
-    window = MainWindow()
-    qtbot.addWidget(window)
-
-    chips = [
-        (
-            window.dashboard_connected_summary,
-            "connected",
-            window.dashboard_connected_label,
-            window.dashboard_connected_value,
-        ),
-        (
-            window.dashboard_ready_summary,
-            "ready",
-            window.dashboard_ready_label,
-            window.dashboard_ready_value,
-        ),
-        (
-            window.dashboard_attention_summary,
-            "attention",
-            window.dashboard_attention_label,
-            window.dashboard_attention_value,
-        ),
-    ]
-    for chip, tone, label, value in chips:
-        assert chip.objectName() == "fleetStatusChip"
-        assert chip.property("tone") == tone
-        assert chip.isAncestorOf(label)
-        assert chip.isAncestorOf(value)
-        assert label.text()
-        assert label.accessibleName()
-        assert value.text() == "0"
-        assert value.accessibleName()
-
-
-@pytest.mark.parametrize("theme", list(ThemeName))
-def test_dashboard_toolbar_children_fit_at_minimum_window_size(
-    qtbot: QtBot, theme: ThemeName
-) -> None:
-    window = MainWindow()
-    qtbot.addWidget(window)
-    window.resize(window.minimumSize())
-    window.apply_theme(theme, persist=False)
-    window._set_dashboard_summary(999, 999, 999)
-    window.show()
-    qtbot.waitExposed(window)
-
-    children = [
-        window.dashboard_connected_summary,
-        window.dashboard_ready_summary,
-        window.dashboard_attention_summary,
-        window.dashboard_refresh_button,
-        window.dashboard_open_devices_button,
-    ]
-    for child in children:
-        assert child.width() >= child.sizeHint().width()
-
-    for left, right in pairwise(children):
-        assert left.geometry().right() < right.geometry().left()
