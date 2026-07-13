@@ -231,7 +231,6 @@ class ScreenFleetController(QObject):
     def set_devices(self, devices: list[AndroidDevice]) -> None:
         if self._shutting_down:
             return
-        self._wall.set_devices(devices)
         desired = {device.serial: device for device in devices[:10]}
         for serial in set(self._sessions) - set(desired):
             self._sessions.pop(serial).shutdown()

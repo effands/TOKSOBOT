@@ -1,6 +1,7 @@
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
+from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
@@ -252,6 +253,41 @@ class FakeSession(QObject):
         self.stopped = True
 
 
+def test_window_presents_each_snapshot_once_while_sessions_reconcile(
+    qtbot: QtBot, monkeypatch: MonkeyPatch
+) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    sessions: list[FakeSession] = []
+    wall_calls: list[list[AndroidDevice]] = []
+    original_set_devices = window.control_wall.set_devices
+
+    def record_wall_devices(devices: list[AndroidDevice]) -> None:
+        wall_calls.append(devices)
+        original_set_devices(devices)
+
+    monkeypatch.setattr(window.control_wall, "set_devices", record_wall_devices)
+    controller = ScreenFleetController(
+        window.control_wall,
+        transport_factory=lambda _device: object(),
+        session_factory=lambda _transport: sessions.append(FakeSession()) or sessions[-1],
+    )
+    window.devices_changed.connect(controller.set_devices)
+    device = safe_device()
+
+    window.set_devices([device])
+
+    assert wall_calls == [[device]]
+    assert len(sessions) == 1
+    assert sessions[0].started is True
+
+    wall_calls.clear()
+    window.show_discovery_error("unavailable")
+
+    assert wall_calls == [[]]
+    assert sessions[0].stopped is True
+
+
 def test_fleet_controller_starts_and_stops_independent_sessions(qtbot: QtBot) -> None:
     wall = ControlWall()
     qtbot.addWidget(wall)
@@ -267,7 +303,10 @@ def test_fleet_controller_starts_and_stops_independent_sessions(qtbot: QtBot) ->
         transport_factory=lambda _device: object(),
         session_factory=create_session,
     )
-    controller.set_devices([safe_device()])
+    devices = [safe_device()]
+    wall.set_devices(devices)
+    controller.set_devices(devices)
+    wall.set_devices([])
     controller.set_devices([])
 
     assert len(sessions) == 1
@@ -290,7 +329,9 @@ def test_checked_group_receives_leader_command_after_compatible_frames(qtbot: Qt
         transport_factory=lambda _device: object(),
         session_factory=create_session,
     )
-    controller.set_devices([safe_device("SAFE-1"), safe_device("SAFE-2")])
+    devices = [safe_device("SAFE-1"), safe_device("SAFE-2")]
+    wall.set_devices(devices)
+    controller.set_devices(devices)
     compatible = ScreenFrame(b"png", ScreenSize(108, 192), 1, 1.0)
     for session in sessions:
         session.frame_ready.emit(compatible, 0.8)
