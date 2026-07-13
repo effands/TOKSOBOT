@@ -115,3 +115,26 @@ Fresh hardening verification:
 - `git diff --check` - exit code 0.
 
 Graph reachability, persistence, actions, checkpoints, and runner behavior remain outside this task.
+
+### Task 2 second boundary review
+
+A second focused RED run produced 18 expected failures: unsupported schema versions 2 and 999 were
+accepted, nested `retry`/`condition` objects were unchecked, invalid outer containers leaked
+`AttributeError`, and mapping-backed objects still appeared `Hashable` because their hash slot was a
+callable. The model now requires `RetryPolicy` and `Condition` instances with stable field-specific
+`TypeError` messages, checks `inputs`, `nodes`, and `metadata` as mappings before iteration, and
+supports exactly schema version 1 while leaving positive template versions independent.
+
+`ActionNode` and `WorkflowDefinition` now have their class `__hash__` slot set to `None` after
+dataclass construction. Tests verify `hash()` raises, `collections.abc.Hashable` returns false, the
+class slot is `None`, and frozen equality remains unchanged.
+
+Fresh second-review verification:
+
+- `python -m pytest tests/workflows/test_models.py -v` - `72 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `126 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 13 source files`.
+- `git diff --check` - exit code 0.
+
+No later workflow-engine scope was added.

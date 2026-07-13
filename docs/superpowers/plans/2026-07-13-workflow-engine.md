@@ -151,16 +151,19 @@ The model boundary is responsible for durable value integrity, not graph semanti
 - recursively copy JSON lists/tuples to tuples and JSON mappings to read-only mappings through a
   public `freeze_json()` helper; reject unsupported values and non-string JSON object keys;
 - deep-freeze action input values, condition expected values, and workflow metadata values;
-- require exact, non-boolean positive integers for attempts, iterations, template versions, and the
-  independent `schema_version` (default `1`);
+- require exact, non-boolean positive integers for attempts, iterations, and template versions;
+  `schema_version` is independent, defaults to `1`, and must equal the only currently supported
+  schema version `1`;
 - require finite, non-boolean real values for delay, backoff, and timeout before applying bounds;
 - runtime-check the four condition operators and require nonblank identifiers, names, action types,
   routes, paths, item names, and top-level mapping keys;
 - reserve every user input or metadata key beginning with `_engine` for engine-owned state (values
   may still contain engine references used by later internal features);
 - defensively proxy the node mapping without performing Task 3 graph/key-to-node validation; and
-- make mapping-backed `ActionNode` and `WorkflowDefinition` explicitly unhashable while preserving
-  frozen dataclass equality.
+- runtime-check that `retry` is a `RetryPolicy`, `condition` is a `Condition`, and the outer
+  `inputs`, `nodes`, and `metadata` containers are mappings; and
+- make mapping-backed `ActionNode` and `WorkflowDefinition` use Python's true unhashable protocol
+  (`__hash__ is None`) while preserving frozen dataclass equality.
 
 ```python
 # src/toksobot/workflows/__init__.py
@@ -229,8 +232,8 @@ class ActionNode:
     timeout_seconds: float = 30.0
 
     def __post_init__(self) -> None:
-        # Validate lexical fields and finite positive timeout; reject blank/reserved keys and
-        # deep-freeze every input value. The mapping-backed node is explicitly unhashable.
+        # Validate lexical fields, RetryPolicy type, finite positive timeout, and Mapping inputs;
+        # reject blank/reserved keys and deep-freeze values. The class has __hash__ set to None.
         ...
 
 
@@ -275,9 +278,9 @@ class WorkflowDefinition:
     schema_version: int = 1
 
     def __post_init__(self) -> None:
-        # Validate lexical fields, exact positive version/schema_version, and nonblank node keys;
-        # proxy nodes, reject blank/reserved metadata keys, and deep-freeze metadata values.
-        # The mapping-backed definition is explicitly unhashable.
+        # Validate lexical fields, exact positive version, schema_version == 1, Mapping containers,
+        # node value types, and nonblank node keys; proxy nodes, reject blank/reserved metadata keys,
+        # and deep-freeze metadata values. The class has __hash__ set to None.
         ...
 ```
 
@@ -952,9 +955,10 @@ git commit -m "feat: add resumable workflow control flow"
 - Create: `tests/workflows/test_milestone_acceptance.py`
 
 Task 8 documentation must describe the workflow-definition `schema_version` separately from the
-editable template `version`, the recursively immutable JSON representation, and the reserved
-`_engine` user-key namespace. It must not claim graph validation, persistence, or execution merely
-because these Task 2 model invariants exist.
+editable template `version`, including that only schema version `1` is currently supported. It must
+also describe the recursively immutable JSON representation and reserved `_engine` user-key
+namespace. It must not claim graph validation, persistence, or execution merely because these
+Task 2 model invariants exist.
 
 - [ ] **Step 1: Write a failing end-to-end acceptance test**
 

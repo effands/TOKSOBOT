@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Hashable, Mapping
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -227,8 +227,8 @@ def test_real_fields_require_finite_non_boolean_numbers(value: object) -> None:
         )
 
 
-@pytest.mark.parametrize("schema_version", [True, 0, -1, 1.0])
-def test_schema_version_requires_a_positive_exact_integer(schema_version: object) -> None:
+@pytest.mark.parametrize("schema_version", [True, 0, 2, 999, 1.0])
+def test_schema_version_supports_exact_integer_one_only(schema_version: object) -> None:
     with pytest.raises((TypeError, ValueError), match="schema_version"):
         WorkflowDefinition(
             workflow_id="wf",
@@ -245,12 +245,12 @@ def test_schema_version_is_distinct_from_template_version() -> None:
         workflow_id="wf",
         name="Example",
         version=7,
-        schema_version=2,
+        schema_version=1,
         entry_node="finish",
         nodes={"finish": EndNode(id="finish")},
     )
     assert workflow.version == 7
-    assert workflow.schema_version == 2
+    assert workflow.schema_version == 1
 
 
 @pytest.mark.parametrize(
@@ -375,3 +375,55 @@ def test_mapping_backed_domain_objects_are_explicitly_unhashable() -> None:
         hash(action)
     with pytest.raises(TypeError):
         hash(workflow)
+    assert not isinstance(action, Hashable)
+    assert not isinstance(workflow, Hashable)
+    assert ActionNode.__hash__ is None
+    assert WorkflowDefinition.__hash__ is None
+
+
+@pytest.mark.parametrize("retry", [object(), {}, None])
+def test_action_node_requires_retry_policy(retry: object) -> None:
+    with pytest.raises(TypeError, match="retry"):
+        ActionNode(
+            id="a",
+            action_type="test.echo",
+            next_node="finish",
+            retry=retry,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize("condition", [object(), {}, None])
+def test_condition_node_requires_condition(condition: object) -> None:
+    with pytest.raises(TypeError, match="condition"):
+        ConditionNode(
+            id="check",
+            condition=condition,  # type: ignore[arg-type]
+            when_true="yes",
+            when_false="no",
+        )
+
+
+@pytest.mark.parametrize("value", [object(), [], None])
+@pytest.mark.parametrize("field_name", ["inputs", "nodes", "metadata"])
+def test_outer_containers_require_mappings(field_name: str, value: object) -> None:
+    if field_name == "inputs":
+        factory = lambda: ActionNode(  # noqa: E731
+            id="a",
+            action_type="test.echo",
+            next_node="finish",
+            inputs=value,  # type: ignore[arg-type]
+        )
+    else:
+        arguments: dict[str, object] = {
+            "workflow_id": "wf",
+            "name": "Example",
+            "version": 1,
+            "entry_node": "finish",
+            "nodes": {"finish": EndNode("finish")},
+            "metadata": {},
+        }
+        arguments[field_name] = value
+        factory = lambda: WorkflowDefinition(**arguments)  # type: ignore[arg-type]  # noqa: E731
+
+    with pytest.raises(TypeError, match=field_name):
+        factory()

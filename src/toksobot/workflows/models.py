@@ -14,6 +14,11 @@ _CONDITION_OPERATORS = frozenset({"equals", "not_equals", "exists", "not_exists"
 _ENGINE_KEY_PREFIX = "_engine"
 
 
+def _unhashable[T](cls: type[T]) -> type[T]:
+    type.__setattr__(cls, "__hash__", None)
+    return cls
+
+
 def _require_nonempty_string(value: object, field_name: str) -> str:
     if not isinstance(value, str):
         raise TypeError(f"{field_name} must be a string")
@@ -62,8 +67,10 @@ def freeze_json(value: object) -> FrozenJsonValue:
 
 
 def _freeze_user_mapping(
-    value: Mapping[str, JsonValue], field_name: str
+    value: object, field_name: str
 ) -> Mapping[str, FrozenJsonValue]:
+    if not isinstance(value, Mapping):
+        raise TypeError(f"{field_name} must be a mapping")
     frozen: dict[str, FrozenJsonValue] = {}
     for key, item in value.items():
         _require_nonempty_string(key, f"{field_name} key")
@@ -118,6 +125,7 @@ class Condition:
         object.__setattr__(self, "expected", freeze_json(self.expected))
 
 
+@_unhashable
 @dataclass(frozen=True, slots=True)
 class ActionNode:
     id: str
@@ -130,15 +138,13 @@ class ActionNode:
         _require_nonempty_string(self.id, "id")
         _require_nonempty_string(self.action_type, "action_type")
         _require_nonempty_string(self.next_node, "next_node")
+        if not isinstance(self.retry, RetryPolicy):
+            raise TypeError("retry must be a RetryPolicy")
         timeout = _require_finite_real(self.timeout_seconds, "timeout_seconds")
         if timeout <= 0:
             raise ValueError("timeout_seconds must be positive")
         object.__setattr__(self, "timeout_seconds", timeout)
         object.__setattr__(self, "inputs", _freeze_user_mapping(self.inputs, "inputs"))
-
-    def __hash__(self) -> int:
-        raise TypeError("unhashable type: 'ActionNode'")
-
 
 @dataclass(frozen=True, slots=True)
 class ConditionNode:
@@ -149,6 +155,8 @@ class ConditionNode:
 
     def __post_init__(self) -> None:
         _require_nonempty_string(self.id, "id")
+        if not isinstance(self.condition, Condition):
+            raise TypeError("condition must be a Condition")
         _require_nonempty_string(self.when_true, "when_true")
         _require_nonempty_string(self.when_false, "when_false")
 
@@ -186,6 +194,7 @@ class EndNode:
 type WorkflowNode = ActionNode | ConditionNode | LoopNode | EndNode
 
 
+@_unhashable
 @dataclass(frozen=True, slots=True)
 class WorkflowDefinition:
     workflow_id: str
@@ -200,11 +209,12 @@ class WorkflowDefinition:
         _require_nonempty_string(self.name, "name")
         _require_nonempty_string(self.entry_node, "entry_node")
         object.__setattr__(self, "version", _require_positive_int(self.version, "version"))
-        object.__setattr__(
-            self,
-            "schema_version",
-            _require_positive_int(self.schema_version, "schema_version"),
-        )
+        schema_version = _require_positive_int(self.schema_version, "schema_version")
+        if schema_version != 1:
+            raise ValueError("schema_version must be 1")
+        object.__setattr__(self, "schema_version", schema_version)
+        if not isinstance(self.nodes, Mapping):
+            raise TypeError("nodes must be a mapping")
         nodes: dict[str, WorkflowNode] = {}
         for key, node in self.nodes.items():
             if not isinstance(node, (ActionNode, ConditionNode, LoopNode, EndNode)):
@@ -212,6 +222,3 @@ class WorkflowDefinition:
             nodes[_require_nonempty_string(key, "nodes key")] = node
         object.__setattr__(self, "nodes", MappingProxyType(nodes))
         object.__setattr__(self, "metadata", _freeze_user_mapping(self.metadata, "metadata"))
-
-    def __hash__(self) -> int:
-        raise TypeError("unhashable type: 'WorkflowDefinition'")

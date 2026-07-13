@@ -69,9 +69,10 @@ sequencing/control flow, retry and timeout policy, checkpoints, evidence, and te
 will occur behind protocols before any TikTok-specific workflow is claimed.
 
 Task 2 verification on 2026-07-13 used the offscreen Qt platform. After quality-review hardening,
-the focused workflow-model suite passed with `56 passed`; the complete suite passed with
-`110 passed`. `python -m ruff check .` reported `All checks passed!`, `python -m mypy src` reported
+the focused workflow-model suite passed with `72 passed`; the complete suite passed with
+`126 passed`. `python -m ruff check .` reported `All checks passed!`, `python -m mypy src` reported
 no issues in 13 source files, and `git diff --check` exited 0. The model boundary now verifies deep
 JSON freezing, finite/exact numeric types, lexical invariants, the reserved `_engine` key prefix,
-an independent schema version, and explicit unhashability for mapping-backed domain objects. These
-results do not verify the remaining workflow-engine roadmap.
+schema version 1 as the only supported schema, nested domain types, mapping container boundaries,
+and true Python unhashability for mapping-backed domain objects. These results do not verify the
+remaining workflow-engine roadmap.
