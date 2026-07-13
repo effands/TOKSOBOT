@@ -90,6 +90,22 @@ def test_project_status_distinguishes_integrated_baseline_from_active_branch() -
     assert "merge and push are pending" not in content
 
 
+def test_project_status_names_task_three_as_the_current_verified_scope() -> None:
+    content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
+    current_state = content.split("The milestone acceptance gate", maxsplit=1)[0]
+    normalized_state = " ".join(current_state.split())
+
+    assert "Milestone 2 Task 3" in normalized_state
+    assert "immutable workflow domain models" in normalized_state
+    assert "structural graph validation" in normalized_state
+    assert "safe dotted-path value lookup" in normalized_state
+    assert (
+        "Persistence, action execution, and the workflow runner remain planned"
+        in normalized_state
+    )
+    assert "Validation, persistence" not in normalized_state
+
+
 def test_public_handoff_redacts_observed_device_identity() -> None:
     public_handoff = "\n".join(
         (PROJECT_ROOT / path).read_text(encoding="utf-8")

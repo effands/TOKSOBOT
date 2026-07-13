@@ -5,9 +5,10 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 2 now defines the
-framework-independent immutable workflow domain. Validation, persistence, checkpoint state,
-action execution, and the workflow runner remain planned and are not implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 3 now implements immutable
+workflow domain models, deterministic structural graph validation, and safe dotted-path value
+lookup with explicit condition operators. Persistence, action execution, and the workflow runner
+remain planned and are not implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
