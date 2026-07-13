@@ -23,6 +23,20 @@ post-shutdown targets do nothing. Detached callbacks remain rejected by the exis
 identity guard, so the stopped session cannot overwrite its replacement. This remains the guarded
 ADB screenshot fallback; no scrcpy transport or platform automation was added.
 
+## Compact card theme and density current state
+
+Theme and density polish is implemented. Compact screen-first cards are fixed within 110-125 px
+width and 210-250 px height bounds. The grid uses zero outer margins, 6 px horizontal and vertical
+gaps, and a responsive 131 px pitch (125 px card plus 6 px gap), capped at ten columns. Current dense
+coverage places at least eight of ten cards on the first row at a 1280x760 wall size while retaining
+top-left alignment and settled viewport reflow.
+
+Obsidian Aurora, Midnight Steel, and Adaptive Frost all provide semantic compact-card badge, focus,
+selected, and degraded states plus floating-panel header, status, mode, and group-control styles.
+This supersedes the earlier 190-220 px card geometry and any historical statement that Task 4
+theme/density work remained unimplemented. The current complete offscreen suite passes with `416
+passed`; exact fresh gate evidence is recorded in `docs/WORK_LOG.md`.
+
 ## Compact floating phone control - Task 5 acceptance
 
 The completed compact floating phone control passed a native Windows, aggregate-only acceptance
@@ -74,8 +88,9 @@ Focused RED produced `6 failed` because `ControlWall` had no floating-panel or p
 integration. Focused GREEN passed with `46 passed`; the complete UI suite passed with `102 passed`,
 and the complete offscreen suite passed with `399 passed`. Fresh final Ruff, mypy, and diff-check
 evidence is recorded in `docs/WORK_LOG.md`. At that Task 3 handoff reconnect and screenshot backend
-behavior was not added; current reconnect and disabled-screenshot status is recorded above. Task 4
-theme/density polish remains unimplemented.
+behavior was not added, and Task 4 theme/density polish remained unimplemented. Those are historical
+Task 3 boundaries: current reconnect, disabled-screenshot, theme, and density status is recorded
+above.
 
 Task 3 race hardening now rejects every frame, session failure, and command-failure callback unless
 its source object is still the exact active session for that serial and fleet shutdown has not
@@ -118,8 +133,8 @@ contained, non-overlapping, practically clickable, and at least as wide as its s
 ## Dashboard phone wall verification
 
 Dashboard owns the single canonical live Control Wall. Its compact toolbar retains fleet counts,
-Refresh, and Devices actions within the supported window bounds. Preview cards remain bounded to
-190-220 px wide and 340-430 px high, begin at the upper-left, and reflow without stale placements.
+Refresh, and Devices actions within the supported window bounds. Preview cards are bounded to
+110-125 px wide and 210-250 px high, begin at the upper-left, and reflow without stale placements.
 Focused mode keeps its header actions and Back, Home, and Recent controls outside the preview
 surface. Devices remains the connection workspace with visible refresh and Wi-Fi controls plus a
 read-only fleet table; it does not duplicate the phone wall.
@@ -131,12 +146,12 @@ text. Each device snapshot now has one presentation owner: `MainWindow` updates 
 state and emits the snapshot once, while `ScreenFleetController` performs the single session
 reconciliation without presenting the wall a second time.
 
-The refreshed synthetic offscreen matrix covered one, four, and ten fictional devices plus focused mode
-under Obsidian Aurora, Midnight Steel, and Adaptive Frost. All 12 temporary PNGs stayed in Windows
-Temp outside the repository. Review found semantic chips, compact alignment, bounded single-card
-sizing, contained toolbar actions, readable unclipped labels, and separated focus controls in every
-theme. Ten-card layouts settled to 3, 5, and 7 columns at minimum, normal, and maximum review sizes
-under every theme, with no overlap or stale placement.
+The earlier synthetic offscreen matrix covered one, four, and ten fictional devices plus focused
+mode under Obsidian Aurora, Midnight Steel, and Adaptive Frost. All 12 temporary PNGs stayed in
+Windows Temp outside the repository. That visual review used the superseded larger card geometry;
+its semantic-chip, toolbar-containment, label, and focus-control evidence remains historical. The
+current density contract instead uses the 125+6 px pitch and verifies at least eight of ten cards on
+the first row at 1280x760, with no stale placement.
 
 An aggregate-only smoke through the composed application and existing ADB boundary observed one
 ready authorized device, one Dashboard card, and one live in-memory preview. Devices navigation,
@@ -191,12 +206,13 @@ not contain live previews.
 
 ## Dashboard phone wall - compact preview grid
 
-Dashboard preview cards are verified at a 190-220 px bounded width and 340-430 px bounded height,
-with fixed horizontal and preferred vertical sizing. The control-wall grid aligns cards top-left,
-uses an approximately 200 px responsive column target capped at ten columns, and clears old layout
-placements before reflow. Focus-controller margins and spacing are reduced while its header and
-navigation controls remain outside the screen surface. Existing preview interaction and telemetry
-behavior remains covered by the complete offscreen suite.
+Dashboard preview cards are verified at a 110-125 px bounded width and 210-250 px bounded height
+with fixed sizing. The control-wall grid aligns cards top-left, uses a 131 px responsive pitch
+(125 px card plus 6 px gap) capped at ten columns, and clears old layout placements before reflow.
+Dense coverage places at least eight of ten cards on the first row at 1280x760. Focus-controller
+margins and spacing are reduced while its header and navigation controls remain outside the screen
+surface. Existing preview interaction and telemetry behavior remains covered by the complete
+offscreen suite.
 
 The focused preview also shrinks within the supported 1080x680 window minimum. Its focus-only
 minimum is 180x320, allowing the header, portrait preview, and Android navigation row to remain

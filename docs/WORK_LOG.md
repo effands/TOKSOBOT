@@ -1,5 +1,21 @@
 # Work log
 
+## 2026-07-13 - Compact control project-status reconciliation
+
+Current handoff text now records the implemented 110-125 px by 210-250 px compact-card bounds,
+zero-margin grid, 125+6 px responsive pitch, dense ten-card coverage, and semantic compact/floating
+styles across all three registered themes. Earlier 190-220 px geometry and Task 4 theme/density
+statements are retained only as explicitly superseded historical evidence. Current reconnect and
+disabled-screenshot boundaries remain distinct from the earlier Task 5 acceptance-time state.
+
+Fresh verification:
+
+- `$env:PYTHONPATH='<worktree>\\src'; $env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` -
+  `416 passed in 9.80s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Focused device control contract review hardening
 
 Seven focused RED failures reproduced four review findings: compact cards exposed model tooltips,
@@ -18,7 +34,9 @@ Reconnect now routes the focused alias-free serial internally to `ScreenFleetCon
 stores the desired device map, shuts down only the exact current session, and creates one
 replacement through the existing factories. Missing/unfocused targets and shutdown state are inert,
 and old callbacks remain blocked by session identity. No scrcpy transport, screenshot backend,
-platform automation, or broad density redesign was added.
+or platform automation was added. This review did not redesign density: the already-implemented
+110-125 px cards, 125+6 px responsive pitch, dense ten-card coverage, and semantic styling across
+all three themes remained in place.
 
 Fresh post-documentation verification:
 
@@ -49,9 +67,10 @@ border, drag header, content surface, and bottom navigation row. At 1282x831 the
 available wall height, so top and bottom releases correctly reclamped to the same contained vertical
 span. A resize from 1282x831 to 2752x1104 reclamped the panel with its header and Android-navigation
 controls visible, exposed, and contained. Control functionality was not exercised: no Back, Home,
-Recent, reconnect, or screenshot action was invoked. Reconnect and screenshot remain
-presentation-only controls with planned, unimplemented backends. Close returned the grid with no
-panel; reopen created one panel. Seven rapid
+Recent, reconnect, or screenshot action was invoked. At acceptance time reconnect and screenshot
+were presentation-only controls with planned backends. The subsequent contract review implemented
+reconnect and kept screenshot explicitly disabled. Close returned the grid with no panel; reopen
+created one panel. Seven rapid
 sidebar switches with the panel open and six with it closed both settled on Dashboard with exactly
 one TOKSO BOT top-level window. The open case retained one panel; the closed case retained no panel
 and one compact card. Both native acceptance runs ended with zero TOKSO BOT windows.
@@ -555,6 +574,10 @@ Fresh final verification:
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
 ## 2026-07-13 - Compact Dashboard phone wall previews
+
+This historical entry records the superseded 190-220 px card geometry. The current implementation
+uses 110-125 px cards, a 125+6 px pitch, and dense ten-card coverage as recorded at the top of this
+log and in `docs/PROJECT_STATUS.md`.
 
 Focused TDD first produced four expected failures: preview cards had no maximum width, the wall did
 not provide the required top-left layout contract, resize placement did not match the responsive
