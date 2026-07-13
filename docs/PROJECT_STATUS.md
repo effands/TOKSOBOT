@@ -76,3 +76,22 @@ JSON freezing, finite/exact numeric types, lexical invariants, the reserved `_en
 schema version 1 as the only supported schema, nested domain types, mapping container boundaries,
 and true Python unhashability for mapping-backed domain objects. These results do not verify the
 remaining workflow-engine roadmap.
+
+## Workflow Engine Task 3 - structural validation and safe values
+
+Task 3 implements framework-independent structural graph validation and safe dotted-path value
+lookup. Validation deterministically checks that the entry key exists, each node mapping key matches
+its node ID, every explicit action/condition/loop route targets an existing key, and at least one end
+node exists. It intentionally does not reject unreachable nodes or implement later loop body-exit
+semantics.
+
+Value lookup supports mapping keys and non-negative numeric indexes into non-string sequences,
+including the immutable `MappingProxyType` and tuple values produced by Task 2. Missing paths raise a
+dedicated `MissingValue`, while present `None` remains a normal value. An empty path returns the root
+value. Conditions support only `equals`, `not_equals`, `exists`, and `not_exists`; equality treats
+booleans as distinct from integers and does not evaluate or execute path text.
+
+The fresh Task 3 handoff gate passed with `15 passed` in the focused suite, `141 passed` in the full
+offscreen suite, `All checks passed!` from Ruff, no mypy issues in 15 source files, and exit code 0
+from `git diff --check`. Persistence, action execution, checkpoints, reachability validation, and the
+workflow runner remain unimplemented.

@@ -140,3 +140,26 @@ Fresh second-review verification:
 - `git diff --check` - exit code 0.
 
 No later workflow-engine scope was added.
+
+## 2026-07-13 - Safe workflow graph validation and condition values
+
+Task 3 started with focused validation and value tests. The RED run failed during collection with
+`ModuleNotFoundError` for the intentionally absent `toksobot.workflows.validation` and
+`toksobot.workflows.values` modules. The minimum implementation then added deterministic structural
+diagnostics, safe mapping/sequence dotted-path lookup, an explicit missing-value exception, and the
+four approved condition operators without dynamic code evaluation.
+
+Boundary tests cover immutable mapping/tuple input, invalid sequence indexes, present `None` versus
+missing data, empty-path root lookup, existence and equality operators, boolean/integer distinction,
+duplicate condition targets, both loop routes, node key/ID mismatch, missing end nodes, and the
+explicit Task 3 decision not to reject unreachable nodes. This task does not add reachability,
+loop body-exit validation, persistence, action execution, checkpoints, or runner behavior.
+
+Fresh final verification:
+
+- `python -m pytest tests/workflows/test_validation.py tests/workflows/test_values.py -v` -
+  `15 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `141 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 15 source files`.
+- `git diff --check` - exit code 0.
