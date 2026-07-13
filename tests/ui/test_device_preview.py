@@ -15,6 +15,7 @@ from pytestqt.qtbot import QtBot
 
 from toksobot.screens.models import PointerAction, StreamMode
 from toksobot.ui.device_preview import DevicePreviewCard, FocusController
+from toksobot.ui.themes import ThemeName, build_stylesheet
 
 
 def fake_png(width: int = 108, height: int = 192) -> bytes:
@@ -41,6 +42,22 @@ def test_compact_card_shows_only_numeric_alias_and_screen(qtbot: QtBot) -> None:
     assert not hasattr(card, "fps_label")
     assert not card.group_checkbox.isVisibleTo(card)
     assert not card.alias_label.isVisibleTo(card)
+
+
+@pytest.mark.parametrize("theme", list(ThemeName))
+def test_numeric_badge_refits_after_theme_is_applied(
+    qtbot: QtBot, theme: ThemeName
+) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    card.show()
+
+    card.setStyleSheet(build_stylesheet(theme))
+    QApplication.processEvents()
+
+    assert card.number_badge.text() == "01"
+    assert card.number_badge.width() >= card.number_badge.sizeHint().width()
+    assert card.number_badge.height() >= card.number_badge.sizeHint().height()
 
 
 def test_compact_cards_are_tab_reachable_and_activate_once_from_keyboard(

@@ -1,4 +1,4 @@
-from PySide6.QtCore import QRectF, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QEvent, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -163,9 +163,7 @@ class DevicePreviewCard(QFrame):
         self.number_badge = QLabel(alias.rsplit(" ", 1)[-1], self)
         self.number_badge.setObjectName("deviceNumberBadge")
         self.number_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.number_badge.adjustSize()
-        self.number_badge.move(5, 5)
-        self.number_badge.raise_()
+        self._refit_number_badge()
 
         # Compatibility-only state retained until ControlWall integration moves group
         # selection and operational telemetry out of the compact thumbnail.
@@ -185,7 +183,18 @@ class DevicePreviewCard(QFrame):
         self.setAccessibleName(alias)
         self.alias_label.setText(alias)
         self.number_badge.setText(alias.rsplit(" ", 1)[-1])
+        self._refit_number_badge()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(
+            self, "number_badge"
+        ):
+            self._refit_number_badge()
+
+    def _refit_number_badge(self) -> None:
         self.number_badge.adjustSize()
+        self.number_badge.move(5, 5)
         self.number_badge.raise_()
 
     def set_mode(self, mode: StreamMode) -> None:
