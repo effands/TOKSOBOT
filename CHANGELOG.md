@@ -1,7 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The project is still in foundation development and
-does not yet have a released workflow automation version.
+All notable project changes are recorded here.
 
 ## Unreleased
 
@@ -14,11 +13,14 @@ does not yet have a released workflow automation version.
 - PySide6 device dashboard with read-only fleet display, refresh, status feedback, and Wi-Fi input.
 - Background `QThread` worker wiring so ADB discovery and connection do not block the UI event loop.
 - Durable setup, architecture, project-status, and work-log documentation.
+- Version 0.2.0 durable workflow core with immutable versioned templates, validation, SQLite WAL
+  persistence, typed async actions, bounded retries/timeouts, action claims, checkpoints, events,
+  condition routing, bounded loops, step-limit pause, and reopen/resume behavior.
 
 ### Not yet implemented
 
-- Workflow definitions/execution, persistence, retries/checkpoints, job scheduling, and evidence.
-- TikTok, Google Flow, Kalodata, product, account, asset, OCR, or screen-stream automation.
+- Visual workflow builder, recorder, Android/Google Flow/TikTok actions, and multi-device scheduler.
+- Kalodata, product, account, asset, OCR, or screen-stream automation.
 
-The Unreleased scope is the device-fleet foundation only; it must not be interpreted as a usable
-social-platform automation workflow.
+The workflow engine is framework-independent and safe for local development; Unreleased must not be
+interpreted as a usable Android or social-platform automation workflow.

@@ -427,3 +427,28 @@ Fresh verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+## 2026-07-13 - Milestone 2 acceptance and handoff
+
+The public-API acceptance scenario in `tests/workflows/test_milestone_acceptance.py` stores catalog
+business versions 1 and 2, runs the workflow pinned to version 1 through a condition and bounded
+product loop, exercises a redacted retry, pauses at the configured step limit, closes and reopens
+SQLite, and resumes to completion. It verifies ordered revision/event history, unique loop action
+identities, exactly-once completion for each item, and that the unused version 2 definition remains
+unchanged.
+
+The package and handoff documents now identify version 0.2.0 and clearly separate current template
+schema 2, legacy readable template schema 1, template business versions, and SQLite database schema
+1. The implemented boundary remains the framework-independent durable workflow engine: there is no
+visual builder, recorder, Android/Google Flow/TikTok action implementation, or multi-device job
+scheduler in this milestone.
+
+Fresh milestone verification:
+
+- `python -m pip install -e ".[dev]"` - installed `toksobot 0.2.0` successfully.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `275 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- `python -m pip wheel . --no-deps --wheel-dir dist` - built
+  `toksobot-0.2.0-py3-none-any.whl` successfully.

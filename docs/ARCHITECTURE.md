@@ -1,60 +1,65 @@
 # Implemented architecture
 
-This document describes the device-fleet foundation implemented at the end of milestone 1. The
-broader system in the approved design is a roadmap and is not represented here as working code.
+TOKSO BOT 0.2.0 contains two independent implemented areas: the PySide6/ADB device-fleet foundation
+and the framework-independent durable workflow engine. Planned platform automation is not present.
 
-## Dependency flow
+## Dependency and data flow
 
 ```text
-PySide6 MainWindow (UI)
-        -> DeviceController
-        -> DiscoveryService / DeviceClient protocols
-        -> DeviceService
-        -> AdbClient
-        -> adb.exe
+PySide6 UI -> DeviceController -> worker/service protocol -> DeviceService -> AdbClient -> adb.exe
 
-DeviceController -> DevicePollWorker -> DeviceService
-                    (worker object lives on a dedicated QThread)
+Application composition -> WorkflowRunner -> ActionRegistry -> typed async action handler
+                                      |-> WorkflowRepository protocol -> SQLite adapter
+WorkflowDefinition -> validate_workflow() -> SQLite catalog -> pinned WorkflowRun
+WorkflowRun + event + expected revision -> atomic CAS transaction -> checkpoint and next revision
 ```
 
-The UI emits operator intent and renders immutable device snapshots. `DeviceController` owns Qt
-signal wiring and thread lifecycle. `DevicePollWorker` receives poll and Wi-Fi requests on its
-`QThread`, calls the service protocol, and reports devices/errors back by signals. `DeviceService`
-sorts devices by operational state and refreshes the fleet after a Wi-Fi connection. `AdbClient`
-validates process-boundary input, invokes `adb.exe` with timeouts and hidden-window flags, and maps
-process failures to `AdbCommandError`. The parser converts `adb devices -l` text into domain models.
+UI modules never invoke subprocesses. Device domain code does not import Qt. Workflow models,
+validation, actions, runner, and repository protocol import neither Qt nor ADB/platform modules.
+Only the SQLite adapter knows SQL. Action plugins depend on immutable engine contracts and cannot
+mutate repository state directly through an action context.
 
-## Module responsibilities
+## Workflow modules
 
-- `src/toksobot/app.py`: composition root, `DeviceController`, application startup and deterministic
-  worker-thread shutdown.
-- `src/toksobot/ui/main_window.py`: widgets, operator events, fleet rendering and status messages.
-- `src/toksobot/ui/device_worker.py`: narrow `DiscoveryService` protocol and background Qt worker.
-- `src/toksobot/devices/service.py`: framework-independent discovery/Wi-Fi use cases behind the
-  `DeviceClient` protocol.
-- `src/toksobot/devices/adb_client.py`: the sole implemented subprocess boundary for ADB.
-- `src/toksobot/devices/adb_parser.py`: pure parsing of ADB output.
-- `src/toksobot/devices/models.py`: frozen device snapshots and state/connection enums.
+- `models.py` owns recursively immutable JSON, definitions, nodes, policies, and statuses.
+- `values.py` performs safe path lookup and explicit condition evaluation without `eval`/`exec`.
+- `validation.py` checks graph routes and bounded action-only loop bodies before persistence.
+- `actions.py` defines immutable contexts/results and validates typed async handler registration.
+- `repositories.py` defines run/event values and the persistence protocol.
+- `sqlite_repository.py` stores immutable definitions, pinned runs, checkpoints, and ordered events
+  in SQLite WAL mode.
+- `runner.py` advances actions, conditions, bounded loops, and end nodes through public repository
+  operations.
 
-## Boundary rules
+## Versions and durable invariants
 
-UI modules must not call `subprocess` or `adb.exe` directly. Domain models, parsers, services, and
-client protocols must not import Qt. ADB output parsing stays pure and independently testable.
-Blocking device operations run through the worker thread, never on the GUI thread. Dependencies are
-provided at the composition root so tests can substitute protocol implementations without launching
-real processes.
+Current template schema 2 requires an explicit loop body exit. Legacy schema 1 is read-only
+compatible and deterministically supplies the legacy single-action exit when absent. The template
+business version is independently incremented whenever a catalog entry changes. Both are separate
+from SQLite database schema 1 (`PRAGMA user_version = 1`). Runs retain their exact workflow ID and
+business version, so adding version 2 cannot alter a run pinned to version 1.
 
-## Lifecycle
+Definitions, action inputs/results, run variables, checkpoints, and events recursively freeze JSON
+mappings and sequences. User-owned keys beginning with the reserved `_engine` prefix are rejected;
+that state stores durable action claims, attempt counts, retry deadlines, and loop frames, and is
+removed from handler contexts. The path escape grammar treats unescaped dots as separators, `\.` as
+a literal dot, and `\\` as a literal backslash; malformed escapes are rejected.
 
-`build_window()` constructs `MainWindow -> DeviceController -> DevicePollWorker -> DeviceService ->
-AdbClient`. The controller moves the worker to a new `QThread`, connects queued request/result
-signals, and starts the thread. Startup emits an initial poll. During shutdown it blocks new work,
-disconnects request paths, requests interruption, quits the event loop, and waits for thread exit.
-Wi-Fi submissions are serialized until the worker emits completion.
+Each action attempt obtains an exclusive durable claim using revision compare-and-swap (CAS).
+Retries are bounded and preserve attempt counts/deadlines across reopen. An uncertain in-flight
+claim enters review rather than replaying a potentially completed side effect. Material transitions
+atomically update status/checkpoint and append an ordered event. Events expose categorical failures,
+not raw exception/input text; secrets must never be placed in events or errors. Loop counts and
+iteration identities are bounded and durable, while item values stay out of lifecycle payloads.
 
-## Current extension seams
+## Device modules and boundaries
 
-The service/client protocols permit a future device transport without changing widgets. The worker
-can gain additional non-blocking device use cases while retaining signal-based results. The frozen
-`AndroidDevice` snapshot can be consumed by a later fleet manager. The next workflow engine should
-remain independent of Qt and depend on explicit device/action protocols; it is not implemented yet.
+`app.py` composes Qt dependencies; `ui/` renders and schedules worker calls; `devices/service.py`
+implements discovery behind a protocol; `devices/adb_client.py` is the sole subprocess boundary;
+and `devices/adb_parser.py` remains pure. Blocking ADB operations run on the worker thread.
+
+## Explicit limitations
+
+The current code has no visual builder, no recorder, no Android actions, no Google Flow actions,
+no TikTok actions, and no multi-device scheduler. It does not implement product/asset jobs, OCR,
+screen streaming, real-device workflow execution, CAPTCHA/OTP/MFA bypass, or account verification.

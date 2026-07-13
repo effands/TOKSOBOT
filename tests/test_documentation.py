@@ -76,7 +76,11 @@ def test_agents_contains_required_handoff_and_safety_rules() -> None:
         assert expected in content, expected
     assert content.index(foundation_plan) < content.index(workflow_plan)
     assert f"`{foundation_plan}` (completed milestone 1 plan)" in content
-    assert f"`{workflow_plan}` (current milestone 2 plan)" in content
+    completed_workflow = (
+        f"`{workflow_plan}` "
+        "(completed milestone 2 plan; current reference until the next plan)"
+    )
+    assert completed_workflow in content
 
 
 def test_project_status_distinguishes_integrated_baseline_from_active_branch() -> None:
@@ -90,16 +94,48 @@ def test_project_status_distinguishes_integrated_baseline_from_active_branch() -
     assert "merge and push are pending" not in content
 
 
-def test_project_status_names_task_seven_as_the_current_verified_scope() -> None:
+def test_project_status_names_completed_workflow_engine_scope() -> None:
     content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
     current_state = content.split("The milestone acceptance gate", maxsplit=1)[0]
     normalized_state = " ".join(current_state.split())
 
-    assert "Milestone 2 Task 7" in normalized_state
+    assert "Milestone 2 Task 8" in normalized_state
+    assert "workflow engine milestone is complete" in normalized_state
     assert "durable condition routing" in normalized_state
     assert "per-iteration action claims/retry budgets" in normalized_state
     assert "Nested or overlapping loop bodies remain rejected" in normalized_state
-    assert "Task 7 adds" in normalized_state
+    assert "Task 8 verifies" in normalized_state
+
+
+def test_workflow_handoff_documents_schema_and_limitations() -> None:
+    documents = "\n".join(
+        (PROJECT_ROOT / path).read_text(encoding="utf-8")
+        for path in ("README.md", "docs/ARCHITECTURE.md", "docs/PROJECT_STATUS.md")
+    )
+    required_content = (
+        "template schema 2",
+        "legacy schema 1",
+        "SQLite database schema 1",
+        "business version",
+        "reserved `_engine`",
+        "path escape grammar",
+        "no visual builder",
+        "no recorder",
+        "no Android actions",
+        "no Google Flow actions",
+        "no TikTok actions",
+        "no multi-device scheduler",
+    )
+    for expected in required_content:
+        assert expected in documents, expected
+
+
+def test_work_log_records_milestone_two_acceptance_handoff() -> None:
+    content = (PROJECT_ROOT / "docs/WORK_LOG.md").read_text(encoding="utf-8")
+
+    assert "Milestone 2 acceptance and handoff" in content
+    assert "test_milestone_acceptance.py" in content
+    assert "version 0.2.0" in content
 
 
 def test_public_handoff_redacts_observed_device_identity() -> None:

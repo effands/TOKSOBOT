@@ -4,7 +4,7 @@ Before changing code, read these sources in order:
 
 1. `docs/superpowers/specs/2026-07-13-tokso-bot-design.md` (approved product design).
 2. `docs/superpowers/plans/2026-07-13-foundation-device-fleet.md` (completed milestone 1 plan).
-3. `docs/superpowers/plans/2026-07-13-workflow-engine.md` (current milestone 2 plan).
+3. `docs/superpowers/plans/2026-07-13-workflow-engine.md` (completed milestone 2 plan; current reference until the next plan).
 4. `docs/PROJECT_STATUS.md` (verified current state and blockers).
 5. `docs/WORK_LOG.md` (implementation and verification history).
 

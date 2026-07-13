@@ -5,16 +5,21 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 7 adds durable condition routing,
-bounded action-only loop bodies, per-iteration action claims/retry budgets, and exact positive
-`step_limit` pause/resume semantics on top of Task 6. Nested or overlapping loop bodies remain
-rejected. No visual workflow builder, scheduler, or platform automation is implemented by Task 7.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 8 verifies the durable workflow
+engine milestone is complete at the local release-candidate boundary for version 0.2.0. It includes
+durable condition routing, bounded action-only loop bodies, per-iteration action claims/retry
+budgets, and exact positive `step_limit` pause/resume semantics. Nested or overlapping loop bodies
+remain rejected. The acceptance scenario persists catalog business versions 1 and 2, pauses a run
+pinned to version 1, reopens SQLite, and completes each loop item exactly once.
 Action lifecycle events inside a loop identify the controller and zero-based iteration without
 persisting the item value; non-loop action payloads retain their Task 6 shape.
-Workflow-definition schema version 2 is the current default and requires explicit loop exits.
-Legacy definition schema version 1 remains readable by migrating an omitted exit to the body entry.
-Both are independent of the unchanged SQLite database schema version 1. Loop item names beginning
-with `_engine` are rejected to protect durable engine state.
+Current template schema 2 requires explicit loop exits; legacy schema 1 remains readable by
+migrating an omitted exit to the body entry. The template business version is independent of both
+serialization schema and SQLite database schema 1. The reserved `_engine` namespace holds durable
+claims, retries, deadlines, and loop frames and is hidden from action contexts. The path escape
+grammar supports escaped dots/backslashes. Events and errors persist no secrets or raw exceptions.
+There is no visual builder, no recorder, no Android actions, no Google Flow actions, no TikTok
+actions, and no multi-device scheduler.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
