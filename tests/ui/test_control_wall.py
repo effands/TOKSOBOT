@@ -437,7 +437,7 @@ def test_focused_viewer_uses_dense_phone_first_layout(qtbot: QtBot) -> None:
     assert margins.left() == margins.top() == margins.right() == margins.bottom() == 0
     assert controller.top_bar.maximumHeight() == 36
     assert controller.status_bar.maximumHeight() == 22
-    assert controller.side_toolbar.maximumWidth() == 58
+    assert controller.side_toolbar.maximumWidth() == 0
     assert controller.screen_surface.height() > controller.top_bar.height() * 8
 
 

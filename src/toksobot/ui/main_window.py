@@ -37,6 +37,7 @@ from toksobot.ui.components import (
 from toksobot.ui.control_wall import ControlWall
 from toksobot.ui.theme_store import ThemeStore
 from toksobot.ui.themes import DEFAULT_THEME, THEMES, ThemeName, build_stylesheet
+from toksobot.ui.library_page import LibraryPage
 
 
 class _SessionThemeStore:
@@ -45,6 +46,21 @@ class _SessionThemeStore:
 
     def save(self, theme: ThemeName) -> None:
         del theme
+
+
+class LibSubButton(QPushButton):
+    def __init__(self, label: str, category_key: str, icon_text: str = "•") -> None:
+        super().__init__(f"{icon_text}   {label}")
+        self.category_key = category_key
+        self.label_text = label
+        self.icon_text = icon_text
+        self.setCheckable(True)
+        self.setObjectName("libSubButton")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(f"Open library {label}")
+
+    def set_collapsed(self, collapsed: bool) -> None:
+        self.setText(self.icon_text if collapsed else f"{self.icon_text}   {self.label_text}")
 
 
 class MainWindow(QMainWindow):
@@ -208,6 +224,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(qw_label)
 
         self.workflow_device_combo = QComboBox()
+        from PySide6.QtWidgets import QListView
+        self.workflow_device_combo.setView(QListView())
         self.workflow_device_combo.setAccessibleName("Workflow device")
         self.workflow_device_combo.setFixedWidth(160)
         self.workflow_device_combo.setStyleSheet(
@@ -217,6 +235,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.workflow_device_combo)
 
         self.workflow_template_combo = QComboBox()
+        self.workflow_template_combo.setView(QListView())
         self.workflow_template_combo.setAccessibleName("Workflow template")
         self.workflow_template_combo.addItem("TikTok · Open Gallery", "tiktok.gallery")
         self.workflow_template_combo.setFixedWidth(180)
@@ -254,7 +273,7 @@ class MainWindow(QMainWindow):
         actions_layout.setSpacing(6)
 
         self.tb_import_btn = QPushButton("📥 Import")
-        self.tb_import_btn.setFixedSize(70, 24)
+        self.tb_import_btn.setFixedSize(85, 24)
         self.tb_import_btn.setStyleSheet(
             "QPushButton { background: transparent; border: 1px solid "
             "rgba(255,255,255,20); border-radius: 4px; color: #EEF0FF; font-size: 8pt; }\n"
@@ -263,7 +282,7 @@ class MainWindow(QMainWindow):
         actions_layout.addWidget(self.tb_import_btn)
 
         self.tb_export_btn = QPushButton("📤 Export")
-        self.tb_export_btn.setFixedSize(70, 24)
+        self.tb_export_btn.setFixedSize(85, 24)
         self.tb_export_btn.setStyleSheet(
             "QPushButton { background: transparent; border: 1px solid "
             "rgba(255,255,255,20); border-radius: 4px; color: #EEF0FF; font-size: 8pt; }\n"
@@ -379,10 +398,6 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(10, 14, 10, 10)
         layout.setSpacing(4)
 
-        # Initialize buttons tracking list
-        self.nav_button_list = []
-        self.sidebar_collapsed = False
-
         # ── Brand / Logo ──
         self.sidebar_brand_container = QWidget()
         brand_layout = QHBoxLayout(self.sidebar_brand_container)
@@ -423,18 +438,48 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar_brand_container)
         layout.addSpacing(10)
 
+        # Initialize buttons tracking list
+        self.nav_button_list = []
+        self.sidebar_collapsed = False
+
         # Section MAIN
         layout.addWidget(self._make_sidebar_header("MAIN"))
-        main_sections = [
-            ("dashboard", "Dashboard", "🏠"),
-            ("devices", "Devices", "📱"),
-            ("workflows", "Workflows", "⚡"),
-            ("products", "Products", "📦"),
-            ("runs", "Runs", "🚀"),
-            ("logs", "Logs", "📋"),
+        
+        # Dashboard, Devices, Workflows
+        layout.addWidget(self._make_nav_button("dashboard", "Dashboard", "🏠"))
+        layout.addWidget(self._make_nav_button("devices", "Devices", "📱"))
+        layout.addWidget(self._make_nav_button("workflows", "Workflows", "⚡"))
+
+        # Collapsible Library Menu Button
+        self.library_btn = NavButton("Library", "library_menu", "📦")
+        self.library_btn.setCheckable(False)  # Acts as toggle expand/collapse only
+        self.library_btn.clicked.connect(self._toggle_library_menu)
+        layout.addWidget(self.library_btn)
+        self.nav_button_list.append(self.library_btn)
+
+        # Library Sub-items (added directly to main sidebar layout to prevent overlapping)
+        self.lib_sub_buttons = {}
+        self.library_expanded = True  # Tracks if library is expanded
+        sub_categories = [
+            ("products", "Products"),
+            ("videos", "Videos"),
+            ("images", "Images"),
+            ("captions", "Captions"),
+            ("templates", "Templates"),
+            ("music", "Music"),
+            ("apk_files", "APK Files"),
+            ("json_workflows", "JSON Workflows"),
         ]
-        for key, label, icon in main_sections:
-            layout.addWidget(self._make_nav_button(key, label, icon))
+        for key, name in sub_categories:
+            btn = LibSubButton(name, key, "•")
+            btn.clicked.connect(lambda checked=False, k=key: self._show_library_page(k))
+            layout.addWidget(btn)
+            self.lib_sub_buttons[key] = btn
+            self.nav_button_list.append(btn)
+
+        # Runs, Logs
+        layout.addWidget(self._make_nav_button("runs", "Runs", "🚀"))
+        layout.addWidget(self._make_nav_button("logs", "Logs", "📋"))
 
         # Section TOOLS
         layout.addWidget(self._make_sidebar_header("TOOLS"))
@@ -499,6 +544,9 @@ class MainWindow(QMainWindow):
                 self.sidebar_brand_container.hide()
             if hasattr(self, "sidebar_badge") and self.sidebar_badge:
                 self.sidebar_badge.hide()
+            if hasattr(self, "lib_sub_buttons") and self.lib_sub_buttons:
+                for btn in self.lib_sub_buttons.values():
+                    btn.hide()
             for header in self.sidebar_headers:
                 header.hide()
             for btn in self.nav_button_list:
@@ -510,6 +558,9 @@ class MainWindow(QMainWindow):
                 self.sidebar_brand_container.show()
             if hasattr(self, "sidebar_badge") and self.sidebar_badge:
                 self.sidebar_badge.show()
+            if hasattr(self, "lib_sub_buttons") and self.lib_sub_buttons:
+                for btn in self.lib_sub_buttons.values():
+                    btn.setVisible(getattr(self, "library_expanded", True))
             for header in self.sidebar_headers:
                 header.show()
             for btn in self.nav_button_list:
@@ -527,6 +578,22 @@ class MainWindow(QMainWindow):
         self.nav_button_list.append(button)
         return button
 
+    def _toggle_library_menu(self) -> None:
+        self.library_expanded = not getattr(self, "library_expanded", True)
+        if hasattr(self, "lib_sub_buttons") and self.lib_sub_buttons:
+            for btn in self.lib_sub_buttons.values():
+                btn.setVisible(self.library_expanded)
+        arrow = "▼" if not self.library_expanded else "▲"
+        self.library_btn.setText(f"📦   Library     {arrow}")
+
+    def _show_library_page(self, category_key: str) -> None:
+        self._show_page("products")
+        if hasattr(self, "library_page") and self.library_page:
+            self.library_page.set_category(category_key)
+        for key, btn in self.lib_sub_buttons.items():
+            btn.setChecked(key == category_key)
+        self.library_btn.setChecked(True)
+
     def _build_workspace(self) -> QWidget:
         workspace = QWidget()
         workspace.setObjectName("ambientSurface")
@@ -540,9 +607,9 @@ class MainWindow(QMainWindow):
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())
         self._add_page("workflows", self._build_workflows_page())
+        self._add_page("products", LibraryPage())
 
         placeholders = [
-            ("products", "Product ingestion and affiliate catalog actions are not ready."),
             ("runs", "Multi-device scheduling and platform execution are not implemented yet."),
             ("logs", "The desktop log viewer is not implemented yet."),
             ("workflow_creator", "Visual workflow builder workspace is reserved."),
@@ -1219,6 +1286,13 @@ class MainWindow(QMainWindow):
         self.page_stack.setCurrentIndex(self._page_indexes[page_key])
         for key, button in self.nav_buttons.items():
             button.setChecked(key == page_key)
+
+        if page_key != "products":
+            if hasattr(self, "library_btn") and self.library_btn:
+                self.library_btn.setChecked(False)
+            if hasattr(self, "lib_sub_buttons") and self.lib_sub_buttons:
+                for btn in self.lib_sub_buttons.values():
+                    btn.setChecked(False)
 
     def apply_theme(self, theme: ThemeName, *, persist: bool = True) -> None:
         self.current_theme = theme

@@ -154,7 +154,7 @@ def test_balanced_controller_chrome_fits_panel_under_every_theme(qtbot: QtBot) -
             assert button.isVisibleTo(panel)
             assert button.accessibleName() == description
             assert button.toolTip() == description
-            assert button.size() == QSize(54, 54)
+            assert button.size() == QSize(28, 28)
             assert button.width() >= button.sizeHint().width()
             button_rect = button.rect().translated(
                 button.mapTo(controller, QPoint(0, 0))
@@ -182,11 +182,11 @@ def test_balanced_panel_chrome_and_resize_grip(qtbot: QtBot) -> None:
     assert 380 <= panel.width() <= 460
     assert panel.controller.top_bar.height() == 36
     assert panel.controller.status_bar.height() == 22
-    assert panel.controller.side_toolbar.width() == 58
+    assert panel.controller.side_toolbar.maximumWidth() == 0
     assert panel.controller.reconnect_button.size() == QSize(28, 28)
     assert panel.controller.screenshot_button.size() == QSize(28, 28)
     assert panel.controller.close_button.size() == QSize(28, 28)
-    assert panel.controller.home_button.size() == QSize(54, 54)
+    assert panel.controller.home_button.size() == QSize(28, 28)
     assert panel.resize_grip.isVisibleTo(workspace)
     assert panel.resize_grip.accessibleName() == "Resize phone control panel"
 
@@ -374,7 +374,7 @@ def test_drag_header_participates_in_keyboard_focus_traversal(qtbot: QtBot) -> N
 
     qtbot.keyClick(panel.drag_header, Qt.Key.Key_Tab)
 
-    assert panel.controller.reconnect_button.hasFocus()
+    assert panel.controller.home_button.hasFocus()
 
 
 def test_floating_panel_selectors_use_every_theme_palette() -> None:

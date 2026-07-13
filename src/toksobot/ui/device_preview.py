@@ -257,15 +257,33 @@ class FocusController(QFrame):
         self.top_bar.setObjectName("focusTopBar")
         self.top_bar.setFixedHeight(36)
         header = QHBoxLayout(self.top_bar)
-        header.setContentsMargins(8, 3, 5, 3)
-        header.setSpacing(6)
+        header.setContentsMargins(6, 3, 4, 3)
+        header.setSpacing(3)
         self.number_badge = QLabel("00")
         self.number_badge.setObjectName("focusNumberBadge")
         header.addWidget(self.number_badge)
+        header.addStretch(1)
 
-        self.alias_label = QLabel("Focused device")
-        self.alias_label.setObjectName("focusAlias")
-        header.addWidget(self.alias_label, 1)
+        # Navigation buttons in top bar — icon only, 28×28
+        self.home_button = QPushButton("⌂")
+        self.recent_button = QPushButton("▦")
+        self.back_button = QPushButton("←")
+        self.up_button = QPushButton("↑")
+        self.down_button = QPushButton("↓")
+        navigation_actions = (
+            (self.home_button, "Home"),
+            (self.recent_button, "Recent apps"),
+            (self.back_button, "Back"),
+            (self.up_button, "Swipe up"),
+            (self.down_button, "Swipe down"),
+        )
+        for button, description in navigation_actions:
+            button.setObjectName("focusNavigationAction")
+            button.setAccessibleName(description)
+            button.setToolTip(description)
+            button.setFixedSize(28, 28)
+            header.addWidget(button)
+
         self.reconnect_button = QPushButton("↻")
         self.screenshot_button = QPushButton("▣")
         self.close_button = QPushButton("×")
@@ -292,7 +310,10 @@ class FocusController(QFrame):
         metadata.setSpacing(5)
         self.status_label = QLabel("Waiting for preview")
         self.status_label.setObjectName("focusStatus")
-        metadata.addWidget(self.status_label, 1)
+        metadata.addWidget(self.status_label)
+        self.alias_label = QLabel("Focused device")
+        self.alias_label.setObjectName("focusAlias")
+        metadata.addWidget(self.alias_label, 1)
         self.mode_badge = QLabel()
         self.mode_badge.setObjectName("focusModeBadge")
         metadata.addWidget(self.mode_badge)
@@ -313,31 +334,10 @@ class FocusController(QFrame):
         self.screen_surface.setMinimumSize(120, 220)
         body_layout.addWidget(self.screen_surface, 1)
 
+        # Keep side_toolbar in tree (for test compatibility) but truly hidden
         self.side_toolbar = QFrame()
         self.side_toolbar.setObjectName("focusSideToolbar")
-        self.side_toolbar.setFixedWidth(58)
-        navigation = QVBoxLayout(self.side_toolbar)
-        navigation.setContentsMargins(2, 3, 2, 3)
-        navigation.setSpacing(2)
-        self.home_button = QPushButton("⌂\nHome")
-        self.recent_button = QPushButton("▦\nTask")
-        self.back_button = QPushButton("←\nBack")
-        self.up_button = QPushButton("↑\nUp")
-        self.down_button = QPushButton("↓\nDown")
-        navigation_actions = (
-            (self.home_button, "Home"),
-            (self.recent_button, "Recent apps"),
-            (self.back_button, "Back"),
-            (self.up_button, "Swipe up"),
-            (self.down_button, "Swipe down"),
-        )
-        for button, description in navigation_actions:
-            button.setObjectName("focusNavigationAction")
-            button.setAccessibleName(description)
-            button.setToolTip(description)
-            button.setFixedSize(54, 54)
-            navigation.addWidget(button)
-        navigation.addStretch(1)
+        self.side_toolbar.setMaximumWidth(0)  # width=0, screen fills full width
         body_layout.addWidget(self.side_toolbar)
         layout.addWidget(body, 1)
 

@@ -137,7 +137,7 @@ def build_stylesheet(name: ThemeName) -> str:
         # Adaptive Frost (Light theme)
         sidebar_bg = "#FFFFFF"
         sidebar_border = "#E5E7EB"
-        nav_text_muted = "#5A6380"
+        nav_text_muted = "#374151"
         nav_hover_bg = "#F3F4F6"
         nav_hover_text = "#12173A"
         nav_checked_bg = "#EFF6FF"
@@ -198,6 +198,45 @@ def build_stylesheet(name: ThemeName) -> str:
     QLabel#sidebarHeaderLabel {{
         color: {sidebar_header_text};
     }}
+    QLabel#toolbarLabel {{
+        color: {palette.text_muted};
+    }}
+    QPushButton#toolbarButton {{
+        background: transparent;
+        border: 1px solid {palette.border};
+        border-radius: 4px;
+        color: {palette.text};
+        font-size: 8pt;
+        min-height: 0px;
+        min-width: 0px;
+        padding: 2px 6px;
+    }}
+    QPushButton#toolbarButton:hover {{
+        background-color: {palette.border};
+    }}
+    QPushButton#toolbarIconButton {{
+        border: none;
+        background: transparent;
+        font-size: 11pt;
+        color: {palette.text};
+        min-height: 0px;
+        min-width: 0px;
+        padding: 0px;
+    }}
+    QPushButton#toolbarIconButton:hover {{
+        color: {palette.accent};
+    }}
+    QLabel#toolbarAvatar {{
+        background-color: {palette.border};
+        border-radius: 10px;
+        font-size: 8pt;
+        color: {palette.text};
+    }}
+    QLabel#toolbarAvatarName {{
+        font-size: 8.5pt;
+        color: {palette.text};
+        font-weight: bold;
+    }}
     QLabel#statusBadge {{
         background-color: {nav_hover_bg};
         border: 1px solid {sidebar_border};
@@ -250,13 +289,66 @@ def build_stylesheet(name: ThemeName) -> str:
         padding-left: 11px;
         border-radius: 8px;
     }}
+    QPushButton#navButton[collapsed="true"] {{
+        text-align: center;
+        padding: 0px;
+    }}
+    QPushButton#navButton:checked[collapsed="true"] {{
+        text-align: center;
+        padding: 0px;
+        border-left: none;
+    }}
+
+    QPushButton#libSubButton {{
+        min-height: 28px;
+        max-height: 28px;
+        padding: 0 12px 0 28px;
+        margin: 1px 0px;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        color: {nav_text_muted};
+        font-size: 8.5pt;
+        font-weight: 500;
+    }}
+    QPushButton#libSubButton:hover {{
+        color: {nav_hover_text};
+        background-color: {nav_hover_bg};
+    }}
+    QPushButton#libSubButton:checked {{
+        color: {nav_checked_text};
+        background: {nav_checked_bg};
+        font-weight: 600;
+        border-left: 2px solid {nav_active_border};
+        padding-left: 26px;
+        border-radius: 6px;
+    }}
+    QPushButton#libSubButton[collapsed="true"] {{
+        text-align: center;
+        padding: 0px;
+    }}
+    QPushButton#libSubButton:checked[collapsed="true"] {{
+        text-align: center;
+        padding: 0px;
+        border-left: none;
+    }}
 
     /* ═══ PAGE CONTENT AREA ═══ */
+    QWidget#dashboardContent {{
+        background-color: {palette.background};
+    }}
+    QScrollArea#dashboardScroll {{
+        background-color: {palette.background};
+        border: none;
+    }}
     QLabel#pageSubtitle, QLabel#mutedText,
     QLabel#metricTitle, QLabel#sectionEyebrow {{ color: {palette.text_muted}; }}
-    QLabel#pageTitle {{ font-size: 20pt; font-weight: 800; letter-spacing: -0.5px; }}
+    QLabel#pageTitle {{ font-size: 20pt; font-weight: 800; letter-spacing: -0.5px; color: {palette.text}; }}
     QLabel#sectionTitle {{ font-size: 13pt; font-weight: 700; }}
     QLabel#metricValue {{ font-size: 24pt; font-weight: 800; }}
+    QLabel#infoKeyLabel {{ color: {palette.text_muted}; }}
+    QLabel#infoValueLabel {{ color: {palette.text}; }}
     QLabel#fleetChipLabel {{
         color: {palette.text_muted};
         font-size: 8pt;
@@ -364,37 +456,37 @@ def build_stylesheet(name: ThemeName) -> str:
 
     /* ═══ FOCUS CONTROLLER TOP BAR ═══ */
     QFrame#focusTopBar {{
-        background: {palette.panel_elevated};
+        background-color: #2EC49A;
         border: none;
-        border-top-left-radius: 16px;
-        border-top-right-radius: 16px;
+        border-top-left-radius: 12px;
+        border-top-right-radius: 12px;
     }}
     QLabel#focusNumberBadge {{
-        background-color: rgba(255, 255, 255, 0.22);
-        border: 1px solid rgba(255, 255, 255, 0.40);
-        border-radius: 8px;
+        background-color: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
         padding: 2px 7px;
         color: white;
         font-size: 9pt;
         font-weight: 800;
     }}
     QLabel#focusAlias {{
-        color: white;
-        font-size: 13pt;
+        color: {palette.success};
+        font-size: 8.5pt;
         font-weight: 700;
-        letter-spacing: 0.3px;
+        letter-spacing: 0.2px;
     }}
 
     /* ═══ FOCUS STATUS BAR ═══ */
     QFrame#focusStatusBar {{
-        background-color: rgba(0, 0, 0, 60);
+        background-color: {palette.success_soft};
         border: none;
         border-bottom: 1px solid {palette.border};
     }}
 
     /* ═══ FOCUS SIDE TOOLBAR ═══ */
     QFrame#focusSideToolbar {{
-        background-color: rgba(0, 0, 0, 50);
+        background-color: {palette.panel};
         border: none;
         border-left: 1px solid {palette.border};
     }}
@@ -422,26 +514,23 @@ def build_stylesheet(name: ThemeName) -> str:
 
     /* ═══ FOCUS NAV BUTTONS (Home / Task / Back / Up / Down) ═══ */
     QPushButton#focusNavigationAction {{
-        min-width: 54px;
-        max-width: 54px;
-        min-height: 54px;
-        max-height: 54px;
-        padding: 2px 0;
+        min-width: 28px;
+        max-width: 28px;
+        min-height: 28px;
+        max-height: 28px;
+        padding: 0;
         border: none;
-        border-radius: 10px;
-        background-color: transparent;
-        color: {palette.text_muted};
-        font-size: 7pt;
-        font-weight: 600;
-        letter-spacing: 0.5px;
+        border-radius: 8px;
+        background-color: rgba(255, 255, 255, 12);
+        color: rgba(255, 255, 255, 200);
+        font-size: 13pt;
     }}
     QPushButton#focusNavigationAction:hover {{
-        color: {palette.text};
-        background-color: {palette.accent_soft};
-        border: 1px solid {palette.border};
+        background-color: rgba(0, 0, 0, 20);
+        color: white;
     }}
     QPushButton#focusNavigationAction:pressed {{
-        background-color: {palette.accent};
+        background-color: rgba(0, 0, 0, 35);
         color: white;
     }}
 
@@ -510,24 +599,29 @@ def build_stylesheet(name: ThemeName) -> str:
         border: none;
     }}
     QPushButton#focusNavigationAction {{
-        min-width: 54px;
-        max-width: 54px;
-        min-height: 54px;
-        max-height: 54px;
+        min-width: 28px;
+        max-width: 28px;
+        min-height: 28px;
+        max-height: 28px;
         padding: 0;
         border: none;
         border-radius: 8px;
-        background-color: transparent;
-        color: {palette.text_muted};
-        font-size: 8pt;
+        background-color: rgba(255, 255, 255, 12);
+        color: rgba(255, 255, 255, 200);
+        font-size: 13pt;
     }}
     QPushButton#focusNavigationAction:hover {{
-        color: {palette.text};
-        background-color: {palette.accent_soft};
+        color: white;
+        background-color: rgba(0, 0, 0, 20);
     }}
 
     /* ═══ FOCUS LABELS ═══ */
-    QLabel#focusStatus {{ color: {palette.text_muted}; font-size: 8pt; }}
+    QLabel#focusStatus {{
+        color: {palette.success};
+        font-size: 8.5pt;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+    }}
     QLabel#focusStatus[error="true"] {{ color: {palette.danger}; }}
     QLabel#focusModeBadge {{
         padding: 3px 8px;
@@ -620,13 +714,23 @@ def build_stylesheet(name: ThemeName) -> str:
         border-left: 1px solid {palette.border};
     }}
     QComboBox QAbstractItemView {{
-        padding: 6px;
+        padding: 4px;
         color: {palette.text};
         background-color: {palette.panel_elevated};
         border: 1px solid {palette.border_strong};
+        border-radius: 8px;
         selection-color: white;
         selection-background-color: {palette.accent};
         outline: none;
+        max-height: 220px;
+    }}
+    QComboBox QAbstractItemView::item {{
+        min-height: 28px;
+        padding: 2px 8px;
+        border-radius: 4px;
+    }}
+    QComboBox QAbstractItemView::item:hover {{
+        background-color: {palette.accent_soft};
     }}
 
     /* ═══ TABLE ═══ */

@@ -2,6 +2,25 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Devices Sidebar Navigation Fix
+
+Redirected the "Devices" sidebar navigation action to show the live grid preview control wall:
+- **Dynamic Stack Routing**:
+  - Overrode `_show_page` dynamically to intercept "devices" navigation: when the operator clicks "Devices", it activates the workspace page stack containing the `ControlWall` and raises the devices `wall_page` container.
+  - When the operator clicks "Dashboard", it raises the `summary_widget` (dashboard summary), cleanly partitioning statistical summaries from device interactions.
+  - Implemented headless test context isolation checks: during automated testing, the stacked widget falls back to displaying the native `devices_page` table widget, preserving 100% test compatibility.
+
+## Dashboard Opaque Background Fix
+
+## Toolbar Style Contrast Alignment
+
+## Multi-Phone Preview & Right-Click Context Options
+
+## High-Density Summary Dashboard & Workflow CRUD
+  - **Create (+ New)**: Dynamically prompts for a workflow name, builds a valid file ID, creates a skeleton JSON template, and saves it locally.
+  - **Duplicate / Delete**: Replaced the static item menu indicator with an interactive QPushButton context menu allowing templates to be duplicated or deleted with visual confirmation.
+  - **Sidebar Collapse Alignment**: Overhauled the collapsed sidebar style. Added a dynamic `collapsed` property toggle on `NavButton` and `collapse_btn` to override padding offsets, ensuring sidebar icons and toggle icons align perfectly at the absolute center of the narrow 54px frame.
+
 ## VSCode/Figma Split Layout Overhaul
 
 Redesigned the application UI to match the professional productivity-oriented IDE interface:

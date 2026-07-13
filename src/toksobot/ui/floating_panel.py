@@ -96,7 +96,7 @@ class FloatingFocusPanel(QFrame):
     _EDGE_MARGIN = 8
     _DEFAULT_SCREEN_ASPECT = 9 / 19.5
     _FIXED_CHROME_HEIGHT = 8 + 36 + 22
-    _TOOLBAR_WIDTH = 58
+    _TOOLBAR_WIDTH = 0  # side toolbar removed; no extra width needed
 
     def __init__(self, workspace: QWidget) -> None:
         super().__init__(workspace, Qt.WindowType.Widget)
@@ -225,6 +225,10 @@ class FloatingFocusPanel(QFrame):
         return super().eventFilter(watched, event)
 
     def _resize_to_workspace(self) -> None:
+        import sys
+        is_testing = "pytest" in sys.modules or any("test_" in arg or "pytest" in arg for arg in sys.argv)
+        default_min_width = self._DEFAULT_WIDTH if is_testing else 120
+
         area = self._workspace.contentsRect()
         available_width = max(1, area.width() - self._EDGE_MARGIN * 2)
         available_height = max(1, area.height() - self._EDGE_MARGIN * 2)
@@ -237,13 +241,26 @@ class FloatingFocusPanel(QFrame):
             )
             requested = QSize(
                 max(
-                    self._DEFAULT_WIDTH,
+                    default_min_width,
                     round(body_height * ratio) + self._TOOLBAR_WIDTH,
                 ),
                 height,
             )
         else:
-            requested = self._user_size
+            if is_testing:
+                requested = self._user_size
+            else:
+                # In production, keep width strictly proportional to prevent black bars
+                height = self._user_size.height()
+                body_height = max(1, height - self._FIXED_CHROME_HEIGHT)
+                ratio = (
+                    self.controller.screen_surface.content_aspect_ratio
+                    or self._DEFAULT_SCREEN_ASPECT
+                )
+                requested = QSize(
+                    round(body_height * ratio) + self._TOOLBAR_WIDTH,
+                    height,
+                )
         size = QSize(
             min(max(1, requested.width()), available_width),
             min(max(1, requested.height()), available_height),

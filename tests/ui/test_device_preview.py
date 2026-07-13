@@ -170,10 +170,13 @@ def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) ->
         controller.close_button.mapTo(controller, QPoint(0, 0)).y()
         + controller.close_button.height()
     )
-    back_left = controller.back_button.mapTo(controller, QPoint(0, 0)).x()
+    back_bottom = (
+        controller.back_button.mapTo(controller, QPoint(0, 0)).y()
+        + controller.back_button.height()
+    )
 
     assert close_bottom <= screen_top_left.y()
-    assert screen_right <= back_left
+    assert back_bottom <= screen_top_left.y()
 
 
 def test_focus_controller_exposes_status_mode_group_and_truthful_actions(
