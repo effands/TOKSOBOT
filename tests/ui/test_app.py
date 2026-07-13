@@ -1,12 +1,14 @@
 import threading
+from unittest.mock import patch
 
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from toksobot.app import DeviceController
+from toksobot.app import DeviceController, build_window
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.ui.main_window import MainWindow
+from toksobot.ui.themes import DEFAULT_THEME
 
 
 class RecordingService:
@@ -74,6 +76,17 @@ class FailingDiscoveryService:
 
     def connect_wifi(self, endpoint: str) -> tuple[str, list[AndroidDevice]]:
         return f"connected to {endpoint}", []
+
+
+def test_build_window_composes_persistent_theme_store(qtbot: QtBot) -> None:
+    with patch("toksobot.app.QSettingsThemeStore") as store_type:
+        store_type.return_value.load.return_value = DEFAULT_THEME
+        window, controller = build_window()
+        qtbot.addWidget(window)
+        try:
+            store_type.assert_called_once()
+        finally:
+            controller.shutdown()
 
 
 def test_refresh_button_requests_device_discovery(qtbot: QtBot) -> None:

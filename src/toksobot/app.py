@@ -1,13 +1,14 @@
 import sys
 from typing import cast
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QSettings, QThread, Signal, Slot
 from PySide6.QtWidgets import QApplication
 
 from toksobot.devices.adb_client import AdbClient
 from toksobot.devices.service import DeviceService
 from toksobot.ui.device_worker import DevicePollWorker, DiscoveryService
 from toksobot.ui.main_window import MainWindow
+from toksobot.ui.theme_store import QSettingsThemeStore
 
 
 class DeviceController(QObject):
@@ -76,7 +77,8 @@ class DeviceController(QObject):
 
 
 def build_window() -> tuple[MainWindow, DeviceController]:
-    window = MainWindow()
+    settings = QSettings("TOKSO BOT", "TOKSO BOT")
+    window = MainWindow(QSettingsThemeStore(settings))
     controller = DeviceController(window, DeviceService(AdbClient()))
     return window, controller
 
