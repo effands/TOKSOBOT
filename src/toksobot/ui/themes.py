@@ -38,7 +38,7 @@ class ThemePalette:
 THEMES: dict[ThemeName, ThemePalette] = {
     ThemeName.OBSIDIAN_AURORA: ThemePalette(
         display_name="Obsidian Aurora",
-        description="Dark glass with violet and cyan energy",
+        description="Violet + cyan glass",
         background="#090B14",
         background_alt="#101426",
         panel="rgba(17, 20, 36, 238)",
@@ -60,7 +60,7 @@ THEMES: dict[ThemeName, ThemePalette] = {
     ),
     ThemeName.MIDNIGHT_STEEL: ThemePalette(
         display_name="Midnight Steel",
-        description="Technical dark with electric blue clarity",
+        description="Electric blue focus",
         background="#071018",
         background_alt="#0A1824",
         panel="rgba(11, 25, 37, 242)",
@@ -82,7 +82,7 @@ THEMES: dict[ThemeName, ThemePalette] = {
     ),
     ThemeName.ADAPTIVE_FROST: ThemePalette(
         display_name="Adaptive Frost",
-        description="Bright translucent surfaces with indigo focus",
+        description="Light indigo glass",
         background="#EAF0FA",
         background_alt="#F5F8FD",
         panel="rgba(255, 255, 255, 226)",

@@ -21,3 +21,7 @@ def test_each_theme_builds_semantic_component_styles() -> None:
 def test_theme_palettes_have_distinct_backgrounds_and_names() -> None:
     assert len({palette.background for palette in THEMES.values()}) == 3
     assert len({palette.display_name for palette in THEMES.values()}) == 3
+
+
+def test_theme_preview_taglines_fit_compact_cards() -> None:
+    assert all(len(palette.description) <= 24 for palette in THEMES.values())
