@@ -1,5 +1,25 @@
 # Work log
 
+## 2026-07-13 - Floating phone control review hardening
+
+A focused RED run produced four expected failures: retargeting without a frame retained the prior
+screen dimensions, header actions lacked tooltip semantics, the drag header used `NoFocus`, and the
+themes had no drag-header focus rule. The implementation adds an explicit screen-frame reset,
+clears before every floating-panel retarget, uses compact 40 px header actions with descriptive
+accessible names and tooltips, enables keyboard focus/traversal on the drag header, and paints its
+focus state from each theme palette. Real styled geometry checks cover all three themes at the
+unchanged 390 px panel width. `ControlWall` remains unchanged.
+
+Fresh post-documentation verification:
+
+- Focused RED: `4 failed, 9 passed`.
+- Focused GREEN: `13 passed`.
+- Floating panel, device preview, Control Wall, and theme regressions: `46 passed`.
+- Full offscreen suite: `395 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Workspace-bounded floating phone control primitive
 
 Compact floating phone control Task 2 followed a focused RED/GREEN cycle. The RED run stopped at

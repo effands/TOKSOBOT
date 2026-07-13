@@ -19,6 +19,13 @@ Focused GREEN passed with `10 passed`; adjacent floating-panel, preview, and Con
 passed with `39 passed`. The complete offscreen suite then passed with `392 passed`. Fresh final
 Ruff, mypy, and diff-check evidence is recorded in `docs/WORK_LOG.md`.
 
+Task 2 review hardening now clears the previous screen frame whenever `open_for()` retargets the
+panel, including a new target with no frame, so stale device pixels and dimensions cannot carry
+over. The existing focused header uses compact 40 px actions that fit inside the 390 px panel under
+all three real theme styles; Reconnect, Screenshot, and Close retain descriptive accessible names
+and tooltips. The drag header participates in Tab traversal with `StrongFocus`, and every theme
+draws a palette-backed focus border. Control Wall integration remains untouched.
+
 ## Dashboard phone wall verification
 
 Dashboard owns the single canonical live Control Wall. Its compact toolbar retains fleet counts,

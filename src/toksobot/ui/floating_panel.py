@@ -14,6 +14,7 @@ class FloatingPanelHeader(QFrame):
         self._last_global_position: QPoint | None = None
         self.setObjectName("floatingPanelHeader")
         self.setAccessibleName("Phone control drag handle")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setFixedHeight(24)
         self.setCursor(Qt.CursorShape.SizeAllCursor)
 
@@ -74,6 +75,7 @@ class FloatingFocusPanel(QFrame):
         self.hide()
 
     def open_for(self, alias: str, png_bytes: bytes | None = None) -> None:
+        self.controller.screen_surface.clear_frame()
         self.controller.set_device(alias, png_bytes)
         self._resize_to_workspace()
         if self.isHidden():

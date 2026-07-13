@@ -1,4 +1,5 @@
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPoint, Qt
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
@@ -41,6 +42,16 @@ def assert_inside_workspace(panel: FloatingFocusPanel, workspace: QWidget) -> No
     assert bounds.contains(geometry.bottomRight())
 
 
+def fake_png(width: int = 108, height: int = 192) -> bytes:
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(QColor("#111827"))
+    output = QByteArray()
+    buffer = QBuffer(output)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, "PNG")
+    return bytes(output)
+
+
 def test_panel_is_internal_workspace_child_with_safe_semantics(qtbot: QtBot) -> None:
     workspace = shown_workspace(qtbot)
     panel = FloatingFocusPanel(workspace)
@@ -73,6 +84,52 @@ def test_open_updates_and_reuses_controller_then_raises_panel(qtbot: QtBot) -> N
     assert workspace.childAt(panel.geometry().center()) is not covering_sibling
     assert panel.x() >= workspace.width() // 2
     assert_inside_workspace(panel, workspace)
+
+
+def test_open_without_frame_clears_previous_device_preview(qtbot: QtBot) -> None:
+    workspace = shown_workspace(qtbot)
+    panel = FloatingFocusPanel(workspace)
+    panel.open_for("Phone 01", fake_png())
+    assert panel.controller.screen_surface.content_aspect_ratio == 108 / 192
+
+    panel.open_for("Phone 02", None)
+
+    assert panel.controller.alias_label.text() == "Phone 02"
+    assert panel.controller.screen_surface.content_aspect_ratio is None
+
+
+def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) -> None:
+    for theme in ThemeName:
+        workspace = shown_workspace(qtbot)
+        workspace.setStyleSheet(build_stylesheet(theme))
+        panel = FloatingFocusPanel(workspace)
+        panel.open_for("Phone 10")
+        QApplication.processEvents()
+        controller = panel.controller
+        actions = (
+            (controller.reconnect_button, "Reconnect phone"),
+            (controller.screenshot_button, "Capture phone screenshot"),
+            (controller.close_button, "Close phone control"),
+        )
+        buttons = tuple(button for button, _description in actions)
+
+        assert panel.width() == 390
+        assert controller.alias_label.isVisibleTo(panel)
+        assert controller.alias_label.width() > 0
+        assert controller.rect().contains(controller.alias_label.geometry())
+        for button, description in actions:
+            assert button.isVisibleTo(panel)
+            assert button.accessibleName() == description
+            assert button.toolTip() == description
+            assert button.width() >= 32
+            assert button.height() >= 32
+            assert controller.rect().contains(button.geometry())
+            assert not controller.alias_label.geometry().intersects(button.geometry())
+        for index, button in enumerate(buttons):
+            assert all(
+                not button.geometry().intersects(other.geometry())
+                for other in buttons[index + 1 :]
+            )
 
 
 def test_move_clamped_keeps_every_edge_inside_workspace(qtbot: QtBot) -> None:
@@ -204,6 +261,21 @@ def test_workspace_filter_is_safe_after_panel_deletion(qtbot: QtBot) -> None:
     assert workspace.isVisible()
 
 
+def test_drag_header_participates_in_keyboard_focus_traversal(qtbot: QtBot) -> None:
+    workspace = shown_workspace(qtbot)
+    panel = FloatingFocusPanel(workspace)
+    panel.open_for("Phone 11")
+    panel.drag_header.setFocus()
+    QApplication.processEvents()
+
+    assert panel.drag_header.focusPolicy() is Qt.FocusPolicy.StrongFocus
+    assert panel.drag_header.hasFocus()
+
+    qtbot.keyClick(panel.drag_header, Qt.Key.Key_Tab)
+
+    assert panel.controller.reconnect_button.hasFocus()
+
+
 def test_floating_panel_selectors_use_every_theme_palette() -> None:
     for theme in ThemeName:
         stylesheet = build_stylesheet(theme)
@@ -214,8 +286,12 @@ def test_floating_panel_selectors_use_every_theme_palette() -> None:
         header_rule = stylesheet.split("QFrame#floatingPanelHeader {", 1)[1].split(
             "}", 1
         )[0]
+        header_focus_rule = stylesheet.split(
+            "QFrame#floatingPanelHeader:focus {", 1
+        )[1].split("}", 1)[0]
 
         assert palette.panel_elevated in panel_rule
         assert palette.border_strong in panel_rule
         assert palette.accent_soft in header_rule
         assert palette.border in header_rule
+        assert palette.accent in header_focus_rule

@@ -52,6 +52,12 @@ class ScreenSurface(QWidget):
         self.update()
         return True
 
+    def clear_frame(self) -> None:
+        self._pixmap = QPixmap()
+        self._screen_size = None
+        self._pointer_active = False
+        self.update()
+
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
         painter = QPainter(self)
@@ -213,9 +219,19 @@ class FocusController(QFrame):
         self.alias_label = QLabel("Focused device")
         self.alias_label.setObjectName("sectionTitle")
         header.addWidget(self.alias_label, 1)
-        self.reconnect_button = QPushButton("↻ Reconnect")
-        self.screenshot_button = QPushButton("Screenshot")
-        self.close_button = QPushButton("Close")
+        self.reconnect_button = QPushButton("↻")
+        self.screenshot_button = QPushButton("▣")
+        self.close_button = QPushButton("×")
+        header_actions = (
+            (self.reconnect_button, "Reconnect phone"),
+            (self.screenshot_button, "Capture phone screenshot"),
+            (self.close_button, "Close phone control"),
+        )
+        for button, description in header_actions:
+            button.setObjectName("focusHeaderAction")
+            button.setAccessibleName(description)
+            button.setToolTip(description)
+            button.setFixedWidth(40)
         header.addWidget(self.reconnect_button)
         header.addWidget(self.screenshot_button)
         header.addWidget(self.close_button)

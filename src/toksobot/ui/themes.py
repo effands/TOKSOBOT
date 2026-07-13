@@ -240,6 +240,14 @@ def build_stylesheet(name: ThemeName) -> str:
         border-top-left-radius: 13px;
         border-top-right-radius: 13px;
     }}
+    QFrame#floatingPanelHeader:focus {{
+        border: 1px solid {palette.accent};
+    }}
+    QPushButton#focusHeaderAction {{
+        min-width: 38px;
+        max-width: 40px;
+        padding: 0;
+    }}
     QFrame#devicePreviewCard {{
         border-radius: 8px;
         padding: 0;
