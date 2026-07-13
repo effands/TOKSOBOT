@@ -46,15 +46,17 @@ def test_devices_page_keeps_table_without_control_wall_switch(qtbot: QtBot) -> N
     assert not hasattr(window, "control_wall_button")
 
 
-def test_dashboard_actions_refresh_and_open_devices(qtbot: QtBot) -> None:
+def test_devices_page_owns_refresh_and_navigation(qtbot: QtBot) -> None:
     window = MainWindow()
     qtbot.addWidget(window)
 
     with qtbot.waitSignal(window.refresh_button.clicked, timeout=1000):
-        window.dashboard_refresh_button.click()
-    window.dashboard_open_devices_button.click()
+        window.refresh_button.click()
+    window.nav_buttons["devices"].click()
 
     assert window.current_page_key == "devices"
+    assert not hasattr(window, "dashboard_refresh_button")
+    assert not hasattr(window, "dashboard_open_devices_button")
 
 
 def test_dashboard_summary_and_wall_follow_one_device_snapshot(qtbot: QtBot) -> None:
@@ -67,9 +69,9 @@ def test_dashboard_summary_and_wall_follow_one_device_snapshot(qtbot: QtBot) -> 
 
     assert signal.count() == 1
     assert signal.at(0) == [devices]
-    assert window.dashboard_connected_value.text() == "2"
-    assert window.dashboard_ready_value.text() == "2"
-    assert window.dashboard_attention_value.text() == "0"
+    assert window.connected_metric.value_label.text() == "2"
+    assert window.ready_metric.value_label.text() == "2"
+    assert window.attention_metric.value_label.text() == "0"
     assert window.dashboard_control_wall.card_count == 2
 
 
@@ -83,9 +85,9 @@ def test_discovery_error_clears_dashboard_once(qtbot: QtBot) -> None:
 
     assert signal.count() == 1
     assert signal.at(0) == [[]]
-    assert window.dashboard_connected_value.text() == "0"
-    assert window.dashboard_ready_value.text() == "0"
-    assert window.dashboard_attention_value.text() == "0"
+    assert window.connected_metric.value_label.text() == "0"
+    assert window.ready_metric.value_label.text() == "0"
+    assert window.attention_metric.value_label.text() == "0"
     assert window.dashboard_control_wall.card_count == 0
 
 
@@ -431,11 +433,11 @@ def test_focused_viewer_uses_dense_phone_first_layout(qtbot: QtBot) -> None:
     margins = controller.layout().contentsMargins()
 
     assert panel.drag_header.height() <= 10
-    assert panel.width() <= 340
+    assert 380 <= panel.width() <= 460
     assert margins.left() == margins.top() == margins.right() == margins.bottom() == 0
-    assert controller.top_bar.maximumHeight() <= 44
-    assert controller.status_bar.maximumHeight() <= 26
-    assert controller.side_toolbar.maximumWidth() <= 50
+    assert controller.top_bar.maximumHeight() == 36
+    assert controller.status_bar.maximumHeight() == 22
+    assert controller.side_toolbar.maximumWidth() == 58
     assert controller.screen_surface.height() > controller.top_bar.height() * 8
 
 

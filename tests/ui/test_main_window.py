@@ -3,7 +3,6 @@ from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.ui.main_window import MainWindow
-from toksobot.ui.themes import ThemeName
 
 
 def test_window_device_table_is_read_only(qtbot: QtBot) -> None:
