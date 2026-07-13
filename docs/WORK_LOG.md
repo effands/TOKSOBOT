@@ -30,6 +30,20 @@ files and reported `0 hits` without printing values. Latest post-documentation v
 - `python -m mypy src` - `Success: no issues found in 33 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+## 2026-07-13 - Dashboard phone-wall background follows theme
+
+The native Windows render reproduced the unused Dashboard wall canvas as `#EFEFEF`. A focused
+render test failed with that exact pixel while the active Obsidian Aurora palette expected
+`#101426`. The implementation assigns semantic object names to the control-wall scroll area,
+viewport, and grid host, then styles the viewport and canvas with each theme's `background_alt`.
+
+Fresh pre-documentation verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `376 passed in 10.01s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 The earlier `371 passed` gate applied only to the pre-corrective-review commit and is superseded by
 the results above.
 

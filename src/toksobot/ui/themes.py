@@ -120,6 +120,13 @@ def build_stylesheet(name: ThemeName) -> str:
     QWidget#ambientSurface {{
         background-color: {palette.background_alt};
     }}
+    QScrollArea#controlWallScroll {{
+        background-color: transparent;
+        border: none;
+    }}
+    QWidget#controlWallViewport, QWidget#controlWallCanvas {{
+        background-color: {palette.background_alt};
+    }}
     QWidget#sidebar {{
         background-color: {palette.panel};
         border-right: 1px solid {palette.border};

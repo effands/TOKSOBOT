@@ -62,6 +62,13 @@ Fresh pre-documentation verification passed with `315 passed`, `All checks passe
 in 22 source files, and exit code 0 from `git diff --check`. The final post-documentation gate is
 recorded in `docs/WORK_LOG.md`.
 
+## 2026-07-13 - Theme-aware Dashboard control-wall canvas
+
+The Dashboard phone wall now gives its scroll area, viewport, and grid canvas semantic UI identities.
+All three themes paint the unused wall area with their own `background_alt` color instead of the
+native Windows scroll-area white. Preview cards, layout behavior, and device-control behavior are
+unchanged. A render-level regression test samples a blank viewport pixel for every registered theme.
+
 ## Dashboard phone wall - compact preview grid
 
 Dashboard preview cards are verified at a 190-220 px bounded width and 340-430 px bounded height,

@@ -8,6 +8,7 @@ from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.screens.models import NavigationCommand, NavigationKey, ScreenFrame, ScreenSize
 from toksobot.ui.control_wall import ControlWall, ScreenFleetController
 from toksobot.ui.main_window import MainWindow
+from toksobot.ui.themes import THEMES, ThemeName, build_stylesheet
 
 
 def safe_device(serial: str = "SAFE-1") -> AndroidDevice:
@@ -100,6 +101,24 @@ def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
     assert card.maximumWidth() == 220
     assert wall.grid.alignment() & Qt.AlignmentFlag.AlignLeft
     assert wall.grid.alignment() & Qt.AlignmentFlag.AlignTop
+
+
+def test_wall_blank_canvas_uses_each_theme_background(qtbot: QtBot) -> None:
+    for theme in ThemeName:
+        wall = ControlWall()
+        qtbot.addWidget(wall)
+        wall.setStyleSheet(build_stylesheet(theme))
+        wall.resize(800, 500)
+        wall.set_devices([safe_device()])
+        wall.show()
+        QApplication.processEvents()
+
+        viewport = wall.scroll_area.viewport()
+        blank_pixel = viewport.grab().toImage().pixelColor(
+            viewport.width() - 20, viewport.height() - 20
+        )
+
+        assert blank_pixel.name().upper() == THEMES[theme].background_alt
 
 
 def test_wall_reflows_cards_without_stale_grid_positions(qtbot: QtBot) -> None:
