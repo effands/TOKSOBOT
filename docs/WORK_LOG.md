@@ -532,3 +532,52 @@ release gates were complete, `feature/workflow-engine` was fast-forward merged i
 implementation baseline `4c512dd`. The remote was fetched first and was already current at
 `fb4f7e8`; this local integration intentionally does not push to `origin/main`. The feature worktree
 and branch are removed only after the merged-main verification passes.
+
+## 2026-07-13 - Premium desktop UI and persistent themes
+
+The premium desktop UI milestone followed focused RED/GREEN cycles on the isolated
+`codex/premium-desktop-ui` branch:
+
+- Theme-registry tests first failed because `toksobot.ui.themes` did not exist. The implementation
+  added Obsidian Aurora, Midnight Steel, and Adaptive Frost palettes plus semantic Qt styles for the
+  shell, cards, navigation, inputs, tables, controls, theme previews, statuses, and toast feedback.
+- Theme-store tests first failed because `toksobot.ui.theme_store` did not exist. The implementation
+  added an injected protocol and a `QSettings` adapter that defaults safely, round-trips valid theme
+  names, rejects unknown values, and stores only `appearance/theme`.
+- Component tests first failed because the premium UI component module did not exist. Navigation,
+  metric, status, generated theme-preview icon, toast, and optional 180 ms page-fade components were
+  then added behind focused presentation boundaries.
+- Shell tests first failed because the old `MainWindow` accepted no theme store and exposed no page
+  navigation. The GREEN implementation added the branded application shell and truthful future-page
+  states while preserving every public control and signal used by `DeviceController`.
+- Fleet-state tests first failed on unchanged zero metrics, absent empty state, and unchanged Wi-Fi
+  busy copy. The GREEN implementation added connected/ready/attention metrics, distinct empty and
+  discovery-error states, status tones, non-destructive Wi-Fi errors, connection feedback, and
+  `Connecting...` button state.
+- Appearance tests first failed because no theme cards existed. The GREEN implementation added three
+  exclusive preview cards, immediate theme application, persistence, restored checked state, and a
+  local-only privacy explanation.
+- The production-composition test first failed because `app.py` had no `QSettingsThemeStore`.
+  Composition now creates the adapter at the application boundary while preserving the worker
+  thread and deterministic shutdown.
+- A native Windows render review used fictional device labels and temporary images outside the
+  repository. It covered all three Device Fleet themes and Appearance. A focused RED test then
+  reproduced theme-card tagline overflow; the final compact copy rendered without truncation.
+
+Fresh pre-documentation verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `315 passed in 9.20s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 22 source files`.
+- `git diff --check` - exit code 0.
+
+The verified feature does not add a visual workflow builder, Android inspector/recorder, Android or
+platform actions, product ingestion, account switching, publishing automation, or a multi-device
+scheduler.
+
+Fresh post-documentation verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `315 passed in 9.10s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 22 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

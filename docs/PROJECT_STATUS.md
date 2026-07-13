@@ -2,6 +2,37 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Premium desktop UI feature status
+
+The premium desktop UI implementation is complete on the isolated
+`codex/premium-desktop-ui` feature branch and has not been merged or pushed. The branch is based on
+local `main` at `d7161d3`.
+
+Verified feature scope now includes a commercial-style PySide6 application shell, persistent left
+navigation, a polished Device Fleet page, connected/ready/attention metrics, distinct empty and
+error states, prompt toast feedback, and Settings/Appearance. Obsidian Aurora is the first-launch
+default. Midnight Steel and Adaptive Frost can be selected live without restarting; the selected
+theme name is stored through `QSettings` and restored at the next launch. Theme preferences store
+no credentials, device identifiers, or account data.
+
+The redesign preserves the existing controller boundary and public device controls. UI code still
+does not invoke subprocesses, blocking ADB work remains on the worker thread, USB/Wi-Fi fleet rows
+remain read-only, Wi-Fi requests remain serialized, discovery errors retain the verified stale-row
+clearing behavior, and Wi-Fi failures preserve the current fleet.
+
+A native Windows render smoke review covered all three Device Fleet themes and the Appearance page.
+Only fictional device labels were used, the temporary PNG files stayed outside the repository, and
+the review corrected compact theme-card copy before the final gate.
+
+Fresh pre-documentation verification passed with `315 passed`, `All checks passed!`, no mypy issues
+in 22 source files, and exit code 0 from `git diff --check`. The final post-documentation gate is
+recorded in `docs/WORK_LOG.md`.
+
+The visual workflow builder, Android inspector/recorder, Android actions, Google Labs/Whisk actions,
+TikTok or Shopee actions, product ingestion, account switching, publishing automation, and the
+multi-device scheduler remain unimplemented. Navigation entries for future workspaces state those
+limitations rather than presenting roadmap behavior as available.
+
 Integrated milestone 2 baseline: `main` at `4c512dd` (includes milestone 1 commit `9c0e8be`).
 Branch: `main`. Local integration is complete; `origin/main` remains at `fb4f7e8` until an explicit
 push is requested.
