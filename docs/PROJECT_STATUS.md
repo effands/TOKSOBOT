@@ -2,6 +2,30 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Compact floating phone control - Task 5 acceptance
+
+The completed compact floating phone control passed a native Windows, aggregate-only acceptance
+smoke against the currently authorized connected device and the build from this worktree. The
+composed Dashboard reported one connected device, one ready device, and one compact screen card.
+One card click opened exactly one internal floating panel; no second TOKSO BOT top-level window was
+created. The panel was dragged to opposite workspace edges and clamped inside both bounds. Resizing
+the application from 1282x831 to 2752x1104 reclamped the panel while its close, reconnect,
+screenshot, Back, Home, and Recent controls remained exposed and usable.
+
+Closing the panel removed the overlay and returned the Dashboard grid; reopening the card restored
+one panel. Seven rapid Dashboard/Devices/Workflows switches with the panel open and six with it
+closed both settled on Dashboard with exactly one TOKSO BOT top-level window. The open sequence
+retained one internal panel, while the closed sequence retained no panel and one compact card.
+Closing the application left zero TOKSO BOT windows. No tap, swipe, navigation, reconnect,
+screenshot, or other device-control command was sent. No device identity, model, screenshot, or
+screen content was retained in the repository or documentation.
+
+The preview remains the guarded low-rate ADB screenshot fallback, so capture latency remains. This
+acceptance does not establish or claim scrcpy frame rate or embedded scrcpy streaming. Automatic
+workflows, platform actions, product ingestion, account switching, posting, publishing, and the
+multi-device scheduler remain unimplemented. Fresh pre- and post-documentation gates are recorded
+in `docs/WORK_LOG.md`.
+
 ## Compact floating phone control - Task 3
 
 Dashboard `ControlWall` now owns exactly one internal `FloatingFocusPanel` overlay and no longer

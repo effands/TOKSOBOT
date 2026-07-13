@@ -1,5 +1,35 @@
 # Work log
 
+## 2026-07-13 - Compact floating phone control Task 5 acceptance
+
+Task 5 began from clean implementation commit `ce7a498`. The pre-documentation gate forced this
+worktree's `src` onto `PYTHONPATH` and used offscreen Qt. The full suite passed with `410 passed in
+10.44s`; Ruff reported `All checks passed!`; mypy reported no issues in 34 source files; and
+`git diff --check` exited 0.
+
+The native Windows acceptance then used the worktree build and the currently authorized connected
+device in presentation-only mode. Aggregate state was one connected device, one ready device, one
+compact card, and one live internal floating panel after a single card click. Opposite-edge drags
+clamped inside the Dashboard workspace. A resize from 1282x831 to 2752x1104 reclamped the panel with
+its header and Android-navigation controls exposed. Close returned the grid with no panel; reopen
+created one panel. Seven rapid sidebar switches with the panel open and six with it closed both
+settled on Dashboard with exactly one TOKSO BOT top-level window. The open case retained one panel;
+the closed case retained no panel and one compact card. Application close left zero TOKSO BOT
+windows.
+
+No device-control input, reconnect request, or screenshot request was sent. No device identity,
+model, screenshot, or screen content was retained in the repository or documentation. The guarded
+ADB screenshot fallback still has capture latency; this smoke does not claim scrcpy FPS or an
+embedded scrcpy backend. Roadmap automation and publishing behavior remains unimplemented.
+
+Fresh post-documentation verification:
+
+- `$env:PYTHONPATH='<worktree>\\src'; $env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` -
+  `410 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Stale screen-session callback hardening
 
 An integrated RED reproduced two stale-callback races. When removal shut down a session that emitted
