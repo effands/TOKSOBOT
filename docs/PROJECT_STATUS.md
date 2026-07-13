@@ -2,12 +2,12 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
-Branch: `feature/foundation-device-fleet`
+Branch: `main`
 
-The feature branch contains the completed milestone implementation and durable handoff documentation.
+Milestone 1 is integrated at commit `9c0e8be` on `main` and pushed to `origin/main`.
 
-Integration state: the privacy-safe milestone squash is complete on the feature branch. Final
-controller review, merge, and push are pending; this handoff does not push the branch.
+Milestone 2 planning and documentation setup now occur in the isolated
+`feature/workflow-engine` worktree. Workflow-engine features are planned but are not yet implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
@@ -53,11 +53,17 @@ milestone changes; bare
 matched the redacted device evidence above. `docs/WORK_LOG.md` summarizes the focused RED/GREEN
 development cycles; historical runs are not a substitute for the final gate.
 
+The milestone 2 documentation-start gate was rerun on 2026-07-13 with the same offscreen test,
+Ruff, mypy, and working-tree diff-check commands. Fresh results were `54 passed`,
+`All checks passed!`, `Success: no issues found in 11 source files`, and exit code 0 from
+`git diff --check`.
+
 ## Blockers and next milestone
 
 No documentation-scope blocker is known. Hardware availability, authorization, and network ADB
 configuration remain operator/environment dependencies.
 
-The next planned milestone is the framework-independent workflow engine: versioned definitions,
-typed actions, sequencing/control flow, retry and timeout policy, checkpoints, evidence, and tests.
-It should be built behind protocols before any TikTok-specific workflow is claimed.
+The current planned milestone is the framework-independent workflow engine described in
+`docs/superpowers/plans/2026-07-13-workflow-engine.md`: versioned definitions, typed actions,
+sequencing/control flow, retry and timeout policy, checkpoints, evidence, and tests. Implementation
+will occur behind protocols before any TikTok-specific workflow is claimed.

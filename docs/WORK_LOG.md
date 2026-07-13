@@ -45,5 +45,19 @@ Final fresh verification:
   committed-range validation above.
 - `adb devices -l` - exit code 0; one authorized USB device was observed.
 
-The privacy-safe squash is complete. The feature branch remains pending final controller review,
-merge, and push; this task does not push it.
+The privacy-safe squash was completed before integration.
+
+## 2026-07-13 - Milestone 1 integration and milestone 2 start
+
+Milestone 1 was integrated as commit `9c0e8be` on `main` and pushed to `origin/main`. The completed
+feature worktree was cleaned up after integration. Device and GUI evidence remains redacted above.
+
+Planning then began for milestone 2, the durable workflow engine. An isolated
+`feature/workflow-engine` worktree was created for the current plan at
+`docs/superpowers/plans/2026-07-13-workflow-engine.md`. This records planning and worktree setup only;
+no workflow-engine feature is claimed as implemented.
+
+The documentation-start change followed a focused RED/GREEN cycle: the new project-status contract
+first failed because the status still named the old feature branch, then all 6 documentation tests
+passed after the handoff was corrected. Fresh gate results were `54 passed`, `All checks passed!`,
+`Success: no issues found in 11 source files`, and exit code 0 from `git diff --check`.

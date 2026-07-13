@@ -73,6 +73,14 @@ def test_agents_contains_required_handoff_and_safety_rules() -> None:
         assert expected in content, expected
 
 
+def test_project_status_describes_integrated_main_branch() -> None:
+    content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
+
+    assert "Branch: `main`" in content
+    assert "pushed to `origin/main`" in content
+    assert "merge and push are pending" not in content
+
+
 def test_public_handoff_redacts_observed_device_identity() -> None:
     public_handoff = "\n".join(
         (PROJECT_ROOT / path).read_text(encoding="utf-8")
