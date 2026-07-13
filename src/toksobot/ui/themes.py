@@ -248,6 +248,11 @@ def build_stylesheet(name: ThemeName) -> str:
         max-width: 40px;
         padding: 0;
     }}
+    QPushButton#focusNavigationAction {{
+        min-width: 38px;
+        max-width: 40px;
+        padding: 0;
+    }}
     QFrame#devicePreviewCard {{
         border-radius: 8px;
         padding: 0;

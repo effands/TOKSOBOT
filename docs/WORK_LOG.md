@@ -1,5 +1,23 @@
 # Work log
 
+## 2026-07-13 - Floating navigation fit correction
+
+The real-theme RED regression reproduced the remaining width defect exactly: the 390 px floating
+panel reported a 394 px minimum size hint before the detailed navigation checks could run. Back,
+Home, and Recent now use compact 40 px icon actions with exact accessible names and tooltips. The
+same regression verifies every registered theme, the unchanged panel target, styled content fit,
+containment, non-overlap, visibility, and practical click size. `ControlWall` remains unchanged.
+
+Fresh post-documentation verification:
+
+- Focused RED: `1 failed, 12 passed` with `assert 394 <= 390`.
+- Focused GREEN: `13 passed`.
+- Complete UI suite: `98 passed`.
+- Full offscreen suite: `395 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Floating phone control review hardening
 
 A focused RED run produced four expected failures: retargeting without a frame retained the prior

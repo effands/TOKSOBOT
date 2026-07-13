@@ -242,9 +242,19 @@ class FocusController(QFrame):
         layout.addWidget(self.screen_surface, 1)
 
         navigation = QHBoxLayout()
-        self.back_button = QPushButton("← Back")
-        self.home_button = QPushButton("⌂ Home")
-        self.recent_button = QPushButton("▣ Recent")
+        self.back_button = QPushButton("←")
+        self.home_button = QPushButton("⌂")
+        self.recent_button = QPushButton("▣")
+        navigation_actions = (
+            (self.back_button, "Back"),
+            (self.home_button, "Home"),
+            (self.recent_button, "Recent apps"),
+        )
+        for button, description in navigation_actions:
+            button.setObjectName("focusNavigationAction")
+            button.setAccessibleName(description)
+            button.setToolTip(description)
+            button.setFixedWidth(40)
         navigation.addStretch()
         navigation.addWidget(self.back_button)
         navigation.addWidget(self.home_button)

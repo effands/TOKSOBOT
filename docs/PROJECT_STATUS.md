@@ -26,6 +26,11 @@ all three real theme styles; Reconnect, Screenshot, and Close retain descriptive
 and tooltips. The drag header participates in Tab traversal with `StrongFocus`, and every theme
 draws a palette-backed focus border. Control Wall integration remains untouched.
 
+The final Task 2 fit correction also compacts Back, Home, and Recent to 40 px icon actions while
+preserving exact accessible names and tooltips. Under every registered real theme, the panel's
+minimum width hint now fits the unchanged 390 px target and each navigation control is visible,
+contained, non-overlapping, practically clickable, and at least as wide as its styled size hint.
+
 ## Dashboard phone wall verification
 
 Dashboard owns the single canonical live Control Wall. Its compact toolbar retains fleet counts,

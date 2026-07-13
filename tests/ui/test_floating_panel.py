@@ -112,8 +112,15 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             (controller.close_button, "Close phone control"),
         )
         buttons = tuple(button for button, _description in actions)
+        navigation_actions = (
+            (controller.back_button, "Back"),
+            (controller.home_button, "Home"),
+            (controller.recent_button, "Recent apps"),
+        )
+        navigation_buttons = tuple(button for button, _description in navigation_actions)
 
         assert panel.width() == 390
+        assert panel.minimumSizeHint().width() <= 390
         assert controller.alias_label.isVisibleTo(panel)
         assert controller.alias_label.width() > 0
         assert controller.rect().contains(controller.alias_label.geometry())
@@ -129,6 +136,19 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             assert all(
                 not button.geometry().intersects(other.geometry())
                 for other in buttons[index + 1 :]
+            )
+        for button, description in navigation_actions:
+            assert button.isVisibleTo(panel)
+            assert button.accessibleName() == description
+            assert button.toolTip() == description
+            assert button.width() >= 32
+            assert button.height() >= 32
+            assert button.width() >= button.sizeHint().width()
+            assert controller.rect().contains(button.geometry())
+        for index, button in enumerate(navigation_buttons):
+            assert all(
+                not button.geometry().intersects(other.geometry())
+                for other in navigation_buttons[index + 1 :]
             )
 
 
