@@ -60,3 +60,18 @@ def test_theme_palettes_have_distinct_backgrounds_and_names() -> None:
 
 def test_theme_preview_taglines_fit_compact_cards() -> None:
     assert all(len(palette.description) <= 24 for palette in THEMES.values())
+
+
+def test_combo_boxes_keep_readable_text_and_popup_in_every_theme() -> None:
+    for name in ThemeName:
+        stylesheet = build_stylesheet(name)
+        palette = THEMES[name]
+        combo_rule = stylesheet.split("QComboBox {", 1)[1].split("}", 1)[0]
+        popup_rule = stylesheet.split("QComboBox QAbstractItemView {", 1)[1].split(
+            "}", 1
+        )[0]
+
+        assert f"color: {palette.text};" in combo_rule
+        assert f"background-color: {palette.panel_elevated};" in combo_rule
+        assert f"color: {palette.text};" in popup_rule
+        assert f"background-color: {palette.panel_elevated};" in popup_rule

@@ -969,3 +969,9 @@ Fresh verification:
 - Final verification: offscreen `python -m pytest -q` reported `420 passed in 10.82s`;
   Ruff reported `All checks passed!`; mypy reported no issues in 36 source files; and
   `git diff --check` exited 0 with line-ending conversion warnings only.
+
+## 2026-07-13 - Workflow combo-box contrast
+
+- Reproduced the missing `QComboBox` theme contract with a focused failing test.
+- Added explicit input and popup foreground/background styling for all three themes.
+- Focused verification: `19 passed in 0.45s`.

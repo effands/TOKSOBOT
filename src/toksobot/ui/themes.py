@@ -318,6 +318,33 @@ def build_stylesheet(name: ThemeName) -> str:
     }}
     QLineEdit:hover {{ border-color: {palette.border_strong}; }}
     QLineEdit:focus {{ border-color: {palette.accent}; }}
+    QComboBox {{
+        min-height: 40px;
+        padding: 0 13px;
+        color: {palette.text};
+        background-color: {palette.panel_elevated};
+        border: 1px solid {palette.border};
+        border-radius: 10px;
+        selection-background-color: {palette.accent};
+        selection-color: {palette.text};
+    }}
+    QComboBox:hover {{ border-color: {palette.border_strong}; }}
+    QComboBox:focus {{ border-color: {palette.accent}; }}
+    QComboBox:disabled {{ color: {palette.text_muted}; }}
+    QComboBox::drop-down {{
+        width: 34px;
+        border: none;
+        border-left: 1px solid {palette.border};
+    }}
+    QComboBox QAbstractItemView {{
+        padding: 6px;
+        color: {palette.text};
+        background-color: {palette.panel_elevated};
+        border: 1px solid {palette.border_strong};
+        selection-color: {palette.text};
+        selection-background-color: {palette.accent};
+        outline: none;
+    }}
     QTableWidget {{
         background-color: transparent;
         alternate-background-color: {palette.accent_soft};

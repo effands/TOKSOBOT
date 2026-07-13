@@ -481,6 +481,10 @@ This is deliberately the first vertical slice, not the complete affiliate workfl
 selection, caption entry, cover selection, product-link selection, posting, account switching,
 looping, Flow generation, and multi-device execution are not implemented by this slice.
 
+The workflow device/template combo boxes now use explicit theme foreground, panel, border, popup,
+selection, focus, and disabled-state colors. This fixes unreadable near-white text on the native
+white combo-box surface in dark themes.
+
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is
 recorded in `docs/WORK_LOG.md`.
