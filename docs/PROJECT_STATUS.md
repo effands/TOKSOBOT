@@ -11,11 +11,19 @@ Focused mode keeps its header actions and Back, Home, and Recent controls outsid
 surface. Devices remains the connection workspace with visible refresh and Wi-Fi controls plus a
 read-only fleet table; it does not duplicate the phone wall.
 
-The final synthetic offscreen matrix covered one, four, and ten fictional devices plus focused mode
+Corrective review hardened three presentation boundaries. Grid reflow now follows scroll-viewport
+resize/show lifecycle events and coalesces one update after layout settlement. Connected, Ready,
+and Attention counts are semantic accessible chips with distinct tones instead of undifferentiated
+text. Each device snapshot now has one presentation owner: `MainWindow` updates Dashboard/table
+state and emits the snapshot once, while `ScreenFleetController` performs the single session
+reconciliation without presenting the wall a second time.
+
+The refreshed synthetic offscreen matrix covered one, four, and ten fictional devices plus focused mode
 under Obsidian Aurora, Midnight Steel, and Adaptive Frost. All 12 temporary PNGs stayed in Windows
-Temp outside the repository. Review found compact alignment, bounded single-card sizing, contained
-toolbar actions, readable unclipped labels, and separated focus controls in every theme; no stable
-defect required a code change.
+Temp outside the repository. Review found semantic chips, compact alignment, bounded single-card
+sizing, contained toolbar actions, readable unclipped labels, and separated focus controls in every
+theme. Ten-card layouts settled to 3, 5, and 7 columns at minimum, normal, and maximum review sizes
+under every theme, with no overlap or stale placement.
 
 An aggregate-only smoke through the composed application and existing ADB boundary observed one
 ready authorized device, one Dashboard card, and one live in-memory preview. Devices navigation,
