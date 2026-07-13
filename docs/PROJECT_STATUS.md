@@ -24,6 +24,13 @@ and the complete offscreen suite passed with `399 passed`. Fresh final Ruff, myp
 evidence is recorded in `docs/WORK_LOG.md`. Reconnect and screenshot backend behavior was not added,
 and Task 4 theme/density polish remains unimplemented.
 
+Task 3 race hardening now rejects every frame, session failure, and command-failure callback unless
+its source object is still the exact active session for that serial and fleet shutdown has not
+started. A final frame emitted synchronously during removal therefore cannot reach a deleted card,
+and a detached session cannot overwrite a replacement session that reuses the same serial. The
+focused-device panel still closes through normal wall reconciliation. Repeated Control Wall teardown
+also keeps the floating-panel event filter inert during partial Qt object destruction.
+
 ## Compact floating phone control - Task 2
 
 The UI now has a reusable `FloatingFocusPanel` primitive for an internal, workspace-bounded phone

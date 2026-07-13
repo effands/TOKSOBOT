@@ -106,7 +106,10 @@ class FloatingFocusPanel(QFrame):
         self.closed.emit()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if watched is self._workspace and event.type() is QEvent.Type.Resize:
+        workspace = getattr(self, "_workspace", None)
+        if workspace is None:
+            return False
+        if watched is workspace and event.type() is QEvent.Type.Resize:
             self._resize_to_workspace()
         return super().eventFilter(watched, event)
 

@@ -395,6 +395,71 @@ class FakeSession(QObject):
         self.stopped = True
 
 
+class FinalFrameOnShutdownSession(FakeSession):
+    def shutdown(self) -> None:
+        super().shutdown()
+        self.frame_ready.emit(
+            ScreenFrame(fake_png(), ScreenSize(108, 192), 99, 99.0), 0.8
+        )
+
+
+def test_removing_focused_session_ignores_final_shutdown_frame(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    device = safe_device()
+    session = FinalFrameOnShutdownSession()
+    controller = ScreenFleetController(
+        wall,
+        transport_factory=lambda _device: object(),
+        session_factory=lambda _transport: session,
+    )
+    wall.set_devices([device])
+    controller.set_devices([device])
+    wall.open_focus("SAFE-1")
+
+    wall.set_devices([])
+    controller.set_devices([])
+
+    assert session.stopped is True
+    assert wall.card_count == 0
+    assert wall.focused_serial is None
+    assert wall.floating_panel.isHidden()
+
+
+def test_replaced_same_serial_session_ignores_old_frame_callback(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    sessions: list[FakeSession] = []
+
+    def create_session(_transport: object) -> FakeSession:
+        session = FakeSession()
+        sessions.append(session)
+        return session
+
+    controller = ScreenFleetController(
+        wall,
+        transport_factory=lambda _device: object(),
+        session_factory=create_session,
+    )
+    device = safe_device()
+    wall.set_devices([device])
+    controller.set_devices([device])
+    old_session = sessions[0]
+    wall.set_devices([])
+    controller.set_devices([])
+    wall.set_devices([device])
+    controller.set_devices([device])
+    current_session = sessions[1]
+    current_frame = ScreenFrame(fake_png(), ScreenSize(108, 192), 2, 2.0)
+    stale_frame = ScreenFrame(fake_png(100, 100), ScreenSize(100, 100), 1, 1.0)
+
+    current_session.frame_ready.emit(current_frame, 0.8)
+    old_session.frame_ready.emit(stale_frame, 0.8)
+
+    assert wall.latest_frame("SAFE-1") == current_frame
+    controller.shutdown()
+
+
 def test_window_presents_each_snapshot_once_while_sessions_reconcile(
     qtbot: QtBot, monkeypatch: MonkeyPatch
 ) -> None:

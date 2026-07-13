@@ -247,18 +247,18 @@ class ScreenFleetController(QObject):
                 continue
             session = self._session_factory(self._transport_factory(device))
             session.frame_ready.connect(
-                lambda frame, duration, current=serial: self._on_frame(
-                    current, frame, duration
+                lambda frame, duration, current=serial, source=session: self._on_frame(
+                    current, source, frame, duration
                 )
             )
             session.failed.connect(
-                lambda message, current=serial: self._wall.update_status(
-                    current, message, error=True
+                lambda message, current=serial, source=session: self._on_session_error(
+                    current, source, message
                 )
             )
             session.command_failed.connect(
-                lambda message, current=serial: self._wall.update_status(
-                    current, message, error=True
+                lambda message, current=serial, source=session: self._on_session_error(
+                    current, source, message
                 )
             )
             self._sessions[serial] = session
@@ -273,7 +273,15 @@ class ScreenFleetController(QObject):
         self._sessions.clear()
         self._health.clear()
 
-    def _on_frame(self, serial: str, frame: object, duration: float) -> None:
+    def _on_frame(
+        self,
+        serial: str,
+        source_session: object,
+        frame: object,
+        duration: float,
+    ) -> None:
+        if not self._is_current_session(serial, source_session):
+            return
         if not isinstance(frame, ScreenFrame):
             self._wall.update_status(serial, "invalid screen frame", error=True)
             return
@@ -294,6 +302,18 @@ class ScreenFleetController(QObject):
             session.set_interval(interval)
         card = self._wall.card_for(serial)
         card.set_fps(1.0 / duration if duration > 0 else 0.0)
+
+    def _on_session_error(
+        self, serial: str, source_session: object, message: str
+    ) -> None:
+        if self._is_current_session(serial, source_session):
+            self._wall.update_status(serial, message, error=True)
+
+    def _is_current_session(self, serial: str, source_session: object) -> bool:
+        return (
+            not self._shutting_down
+            and self._sessions.get(serial) is source_session
+        )
 
     def _route_command(self, leader_serial: str, command: object) -> None:
         if not isinstance(command, (PointerCommand, SwipeCommand, NavigationCommand)):

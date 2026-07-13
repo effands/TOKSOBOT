@@ -1,5 +1,30 @@
 # Work log
 
+## 2026-07-13 - Stale screen-session callback hardening
+
+An integrated RED reproduced two stale-callback races. When removal shut down a session that emitted
+one final frame synchronously, the serial-only callback continued through `_on_frame()` after the
+card was gone and raised `KeyError`. After removing and recreating the same serial, the detached old
+session could also overwrite the replacement session's current frame. Frame, session-failure, and
+command-failure closures now capture their source session and return unless that exact object remains
+active for the serial and fleet shutdown has not started.
+
+The larger focused matrix then deterministically exposed the floating-panel event filter during
+partial Qt object destruction, after its workspace attribute had been cleared. The existing
+lifecycle boundary now returns inertly in that state. No transport, subprocess, reconnect,
+screenshot, theme/density, or platform-automation behavior changed.
+
+Fresh post-documentation verification:
+
+- Focused race RED: `2 failed, 22 deselected` (`KeyError` plus stale-frame overwrite).
+- Focused race GREEN: `2 passed, 22 deselected`.
+- Control Wall, floating-panel, and device-preview suites: `48 passed`.
+- Complete UI suite: `104 passed`.
+- Full offscreen suite: `401 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Floating Dashboard phone control integration
 
 Compact floating phone control Task 3 followed a focused RED/GREEN cycle. Six focused tests first
