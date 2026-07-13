@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
@@ -40,6 +40,7 @@ class ControlWall(QWidget):
         self._devices: dict[str, AndroidDevice] = {}
         self._frames: dict[str, ScreenFrame] = {}
         self._focused_serial: str | None = None
+        self._reflow_pending = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -69,6 +70,7 @@ class ControlWall(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
         self.scroll_area.setWidget(self.grid_host)
+        self.scroll_area.viewport().installEventFilter(self)
         self.scroll_area.hide()
         wall_layout.addWidget(self.scroll_area, 1)
         self.stack.addWidget(self.wall_page)
@@ -170,8 +172,26 @@ class ControlWall(QWidget):
     def event(self, event: QEvent) -> bool:
         result = super().event(event)
         if event.type() is QEvent.Type.Resize:
-            self._reflow()
+            self._schedule_reflow()
         return result
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self.scroll_area.viewport() and event.type() in (
+            QEvent.Type.Resize,
+            QEvent.Type.Show,
+        ):
+            self._schedule_reflow()
+        return super().eventFilter(watched, event)
+
+    def _schedule_reflow(self) -> None:
+        if self._reflow_pending:
+            return
+        self._reflow_pending = True
+        QTimer.singleShot(0, self._run_scheduled_reflow)
+
+    def _run_scheduled_reflow(self) -> None:
+        self._reflow_pending = False
+        self._reflow()
 
     def _reflow(self) -> None:
         width = max(1, self.scroll_area.viewport().width())

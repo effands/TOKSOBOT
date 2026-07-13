@@ -66,6 +66,8 @@ behavior remains covered by the complete offscreen suite.
 The focused preview also shrinks within the supported 1080x680 window minimum. Its focus-only
 minimum is 180x320, allowing the header, portrait preview, and Android navigation row to remain
 inside the controller without overlap while the preview continues expanding at larger sizes.
+Grid reflow now also observes scroll-viewport resize and show events, queues one coalesced update
+after layout settlement, and therefore tracks parent-window resizing without stale card positions.
 
 A startup follow-up replaces the console entry point with a Windows GUI entry point, so launching
 `toksobot.exe` no longer opens a CMD/Terminal window. The installed executable was inspected as PE

@@ -375,6 +375,25 @@ Fresh verification:
 - `python -m mypy src` - `Success: no issues found in 33 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+### Viewport-lifecycle grid reflow follow-up
+
+The wall previously recalculated columns only from its own resize event even though its column count
+depends on the scroll viewport width. A focused viewport-resize regression failed with three stale
+columns when the settled width required two. The wall now observes viewport resize/show events and
+coalesces them through a zero-delay queued reflow, so the calculation runs after nested layout
+settlement without recursive event storms. A real `MainWindow` regression also verifies ten-card
+column growth across 1080x680, 1280x800, and 1920x1080 window sizes.
+
+Fresh verification:
+
+- Focused RED: `1 failed` with `assert 3 == 2`.
+- Main-window and viewport lifecycle regressions: `2 passed in 0.18s`.
+- Control-wall, device-preview, and screen-worker regressions: `26 passed in 0.49s`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `373 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 Fresh cancellation/backoff hardening verification:
 
 - `python -m pytest tests/workflows/test_runner_actions.py -q` - `20 passed`.

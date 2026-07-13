@@ -129,6 +129,56 @@ def test_wall_reflows_cards_without_stale_grid_positions(qtbot: QtBot) -> None:
     }
 
 
+def test_dashboard_wall_reflows_with_settled_viewport_width(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(1080, 680)
+    window.show()
+    QApplication.processEvents()
+    window.set_devices([safe_device(f"SAFE-{index}") for index in range(10)])
+
+    observed_columns: list[int] = []
+    expected_columns: list[int] = []
+    wall = window.dashboard_control_wall
+    spacing = wall.grid.horizontalSpacing()
+    for size in ((1080, 680), (1280, 800), (1920, 1080)):
+        window.resize(*size)
+        QApplication.processEvents()
+        positions = [
+            wall.grid.getItemPosition(wall.grid.indexOf(wall.card_for(f"SAFE-{index}")))
+            for index in range(10)
+        ]
+        observed_columns.append(len({column for row, column, _, _ in positions if row == 0}))
+        expected_columns.append(
+            min(10, (wall.scroll_area.viewport().width() + spacing) // (200 + spacing))
+        )
+
+    assert observed_columns == expected_columns
+    assert observed_columns == sorted(observed_columns)
+    assert observed_columns[-1] > observed_columns[0]
+
+
+def test_wall_reflows_when_viewport_resizes_after_layout_settles(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1200, 700)
+    wall.show()
+    wall.set_devices([safe_device(f"SAFE-{index}") for index in range(10)])
+    QApplication.processEvents()
+
+    wall.scroll_area.setFixedWidth(450)
+    QApplication.processEvents()
+    positions = [
+        wall.grid.getItemPosition(wall.grid.indexOf(wall.card_for(f"SAFE-{index}")))
+        for index in range(10)
+    ]
+    columns = len({column for row, column, _, _ in positions if row == 0})
+    spacing = wall.grid.horizontalSpacing()
+    expected = (wall.scroll_area.viewport().width() + spacing) // (200 + spacing)
+
+    assert columns == expected
+
+
 def test_focus_request_opens_large_controller(qtbot: QtBot) -> None:
     wall = ControlWall()
     qtbot.addWidget(wall)
