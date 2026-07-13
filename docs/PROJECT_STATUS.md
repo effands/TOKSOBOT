@@ -150,7 +150,7 @@ queued, and checkpoint by merging supplied variables into existing durable varia
 AUTOINCREMENT order and immutable payloads across repository reopen. This task does not implement or
 claim workflow runner, action execution, pause/resume control flow, or device automation behavior.
 
-Fresh Task 5 verification passed with `11 passed` in the focused persistence suite and `210 passed`
+Fresh Task 5 verification passed with `19 passed` in the focused persistence suite and `218 passed`
 in the complete offscreen suite. Ruff reported `All checks passed!`, mypy reported no issues in 18
 source files, and `git diff --check` exited 0.
 
@@ -158,3 +158,15 @@ A persistence review added row/payload identity enforcement: decoded workflow ID
 exactly match their SQLite primary-key row. Corrupt embedded identities now fail with a stable
 `workflow definition identity mismatch` error in both direct definition retrieval and pinned
 checkpoint definition loading.
+
+The Task 5 durability review defines database schema version 1 through `PRAGMA user_version` and
+rejects unsupported versions or ambiguous unversioned databases with user tables. Existing version
+1 databases are checked for required tables and columns. Definition decoding repeats graph and path
+validation, and durable timestamps must be timezone-aware UTC values.
+
+Legacy checkpoint, status, and event writes now acquire `BEGIN IMMEDIATE` before reading state or
+sampling timestamps. The repository protocol additionally exposes an atomic compare-and-swap
+`transition_with_event()` operation: it verifies the caller's exact `updated_at` snapshot, merges
+variables, updates state, and appends its event in one transaction. A stale snapshot raises
+`ConcurrentRunUpdate`; validation or persistence failures roll back both state and event. No runner
+uses this protocol yet, and no runner behavior is claimed.

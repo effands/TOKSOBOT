@@ -701,7 +701,8 @@ Expected: collection fails because persistence modules are missing.
 Define in `repositories.py` immutable `WorkflowRun` and `WorkflowEvent` dataclasses plus a
 `WorkflowRepository` protocol with `save_definition()`, `get_definition()`, `create_run()`,
 `get_run()`, merge-based `checkpoint()`, `update_run_status()`, `append_event()`, and
-`list_events()`.
+`list_events()`. The protocol also exposes `transition_with_event()` for one atomic compare-and-swap
+run checkpoint plus event append; callers supply the exact previously read `updated_at` value.
 
 Implement `SQLiteWorkflowRepository` with:
 
@@ -740,6 +741,11 @@ raise `ValueError("workflow definition already exists")`; missing records raise 
 Definitions are structurally validated and all condition/loop paths are grammar-preflighted before
 insertion. Runs are pinned by foreign key to an immutable definition version, checkpoints merge the
 supplied variables into existing durable variables, and events use stable AUTOINCREMENT ordering.
+SQLite database schema version 1 is recorded in `PRAGMA user_version`; future/unknown versions and
+unversioned databases containing user tables are rejected rather than guessed or migrated. Durable
+timestamps are UTC-only. Definition reads repeat graph and path validation, and the atomic
+transition raises `ConcurrentRunUpdate` for a stale snapshot while rolling back state and event
+together on every failure.
 
 - [x] **Step 4: Run persistence and full workflow tests**
 

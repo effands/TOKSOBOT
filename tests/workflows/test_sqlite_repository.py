@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from dataclasses import FrozenInstanceError
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import MappingProxyType
 
@@ -16,7 +17,13 @@ from toksobot.workflows.models import (
     RunStatus,
     WorkflowDefinition,
 )
-from toksobot.workflows.sqlite_repository import SQLiteWorkflowRepository
+from toksobot.workflows.repositories import WorkflowEvent, WorkflowRun
+from toksobot.workflows.sqlite_repository import (
+    DATABASE_SCHEMA_VERSION,
+    ConcurrentRunUpdate,
+    SQLiteWorkflowRepository,
+    UnsupportedDatabaseSchema,
+)
 from toksobot.workflows.values import PathSyntaxError
 
 
@@ -216,3 +223,126 @@ def test_two_instances_append_without_event_loss(tmp_path: Path) -> None:
     for index in range(10):
         (first if index % 2 == 0 else second).append_event("run", "tick", {"index": index})
     assert [event.payload["index"] for event in first.list_events("run")] == list(range(10))
+
+
+def test_database_schema_version_is_created_and_survives_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    SQLiteWorkflowRepository(path)
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == DATABASE_SCHEMA_VERSION
+    SQLiteWorkflowRepository(path)
+
+
+def test_unsupported_and_unversioned_databases_are_rejected(tmp_path: Path) -> None:
+    future = tmp_path / "future.db"
+    with sqlite3.connect(future) as connection:
+        connection.execute("PRAGMA user_version=999")
+    with pytest.raises(UnsupportedDatabaseSchema, match="unsupported database schema"):
+        SQLiteWorkflowRepository(future)
+    legacy = tmp_path / "legacy.db"
+    with sqlite3.connect(legacy) as connection:
+        connection.execute("CREATE TABLE legacy (value TEXT)")
+    with pytest.raises(UnsupportedDatabaseSchema, match="unversioned database"):
+        SQLiteWorkflowRepository(legacy)
+
+
+@pytest.mark.parametrize("corruption", ["missing_route", "malformed_path"])
+def test_decoded_definitions_are_revalidated(tmp_path: Path, corruption: str) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        if corruption == "missing_route":
+            payload["nodes"]["start"]["next_node"] = "absent"
+        else:
+            payload["nodes"]["check"]["condition"]["path"] = "bad\\q"
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+    with pytest.raises(ValueError, match="corrupted workflow definition"):
+        repository.get_definition("wf-1", 1)
+
+
+def test_atomic_transition_merges_state_and_appends_event(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    before = repository.create_run("run", "wf-1", 1, "start", {"kept": True})
+    run, event = repository.transition_with_event(
+        "run",
+        before.updated_at,
+        "check",
+        RunStatus.RUNNING,
+        {"added": 1},
+        "action.completed",
+        {"node": "start"},
+    )
+    assert run.variables == {"kept": True, "added": 1}
+    assert event.created_at == run.updated_at
+    assert repository.list_events("run") == (event,)
+
+
+def test_stale_atomic_transition_has_no_partial_write(tmp_path: Path) -> None:
+    path = tmp_path / "workflow.db"
+    first = SQLiteWorkflowRepository(path)
+    first.save_definition(example_workflow())
+    stale = first.create_run("run", "wf-1", 1, "start", {})
+    second = SQLiteWorkflowRepository(path)
+    fresh, _ = second.transition_with_event(
+        "run", stale.updated_at, "check", RunStatus.RUNNING, {"winner": True}, "won", {}
+    )
+    with pytest.raises(ConcurrentRunUpdate, match="concurrent run update"):
+        first.transition_with_event(
+            "run", stale.updated_at, "end", RunStatus.COMPLETED, {"loser": True}, "lost", {}
+        )
+    assert first.get_run("run") == fresh
+    assert [event.event_type for event in first.list_events("run")] == ["won"]
+
+
+def test_invalid_atomic_transition_rolls_back_state_and_event(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    before = repository.create_run("run", "wf-1", 1, "start", {})
+    with pytest.raises(ValueError, match="event_type"):
+        repository.transition_with_event(
+            "run", before.updated_at, "check", RunStatus.RUNNING, {"changed": True}, " ", {}
+        )
+    assert repository.get_run("run") == before
+    assert repository.list_events("run") == ()
+    with pytest.raises(TypeError, match="unsupported JSON"):
+        repository.transition_with_event(
+            "run",
+            before.updated_at,
+            "check",
+            RunStatus.RUNNING,
+            {"changed": True},
+            "event",
+            {"invalid": object()},
+        )
+    assert repository.get_run("run") == before
+    assert repository.list_events("run") == ()
+
+
+def test_repository_values_and_decoders_require_utc_timestamps(tmp_path: Path) -> None:
+    plus_seven = timezone(timedelta(hours=7))
+    with pytest.raises(ValueError, match="UTC"):
+        WorkflowRun("run", "wf", 1, "node", RunStatus.QUEUED, {}, datetime.now(plus_seven))
+    with pytest.raises(ValueError, match="UTC"):
+        WorkflowEvent(1, "run", "event", {}, datetime.now(plus_seven))
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    repository.create_run("run", "wf-1", 1, "start", {})
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE workflow_runs SET updated_at=? WHERE run_id='run'",
+            (datetime.now(plus_seven).isoformat(),),
+        )
+    with pytest.raises(ValueError, match="invalid workflow run payload"):
+        repository.get_run("run")

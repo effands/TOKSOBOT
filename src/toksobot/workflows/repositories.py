@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from toksobot.workflows.models import (
@@ -28,6 +28,14 @@ def _mapping(value: object, name: str) -> Mapping[str, FrozenJsonValue]:
     return frozen
 
 
+def _utc_datetime(value: object, name: str) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise TypeError(f"{name} must be timezone-aware")
+    if value.utcoffset() != timedelta(0):
+        raise ValueError(f"{name} must use UTC")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class WorkflowRun:
     run_id: str
@@ -49,8 +57,7 @@ class WorkflowRun:
         if not isinstance(self.status, RunStatus):
             raise TypeError("status must be a RunStatus")
         object.__setattr__(self, "variables", _mapping(self.variables, "variables"))
-        if not isinstance(self.updated_at, datetime) or self.updated_at.tzinfo is None:
-            raise TypeError("updated_at must be timezone-aware")
+        _utc_datetime(self.updated_at, "updated_at")
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +76,7 @@ class WorkflowEvent:
         _text(self.run_id, "run_id")
         _text(self.event_type, "event_type")
         object.__setattr__(self, "payload", _mapping(self.payload, "payload"))
-        if not isinstance(self.created_at, datetime) or self.created_at.tzinfo is None:
-            raise TypeError("created_at must be timezone-aware")
+        _utc_datetime(self.created_at, "created_at")
 
 
 class WorkflowRepository(Protocol):
@@ -93,3 +99,13 @@ class WorkflowRepository(Protocol):
         self, run_id: str, event_type: str, payload: Mapping[str, JsonValue]
     ) -> WorkflowEvent: ...
     def list_events(self, run_id: str) -> tuple[WorkflowEvent, ...]: ...
+    def transition_with_event(
+        self,
+        run_id: str,
+        expected_updated_at: datetime,
+        current_node: str,
+        status: RunStatus,
+        variables: Mapping[str, JsonValue],
+        event_type: str,
+        payload: Mapping[str, JsonValue],
+    ) -> tuple[WorkflowRun, WorkflowEvent]: ...

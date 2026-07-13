@@ -238,8 +238,8 @@ two repository instances. No workflow runner or control execution was added.
 
 Fresh verification before handoff:
 
-- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `11 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `210 passed`.
+- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `19 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `218 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 18 source files`.
 - `git diff --check` - exit code 0.
@@ -251,3 +251,17 @@ or version while leaving the SQLite primary key unchanged. Definition deserializ
 the embedded identity to match the selected row identity, preventing direct reads and pinned
 checkpoint loading from being redirected by corrupt JSON. The focused and full results above were
 refreshed after this review fix.
+
+### Task 5 crash-consistency hardening
+
+The durability RED run failed at collection because database schema-version and concurrent-update
+APIs were absent. Focused tests then drove schema version 1 initialization/reopen behavior,
+rejection of future and ambiguous unversioned databases, semantic revalidation of corrupt graph and
+path payloads, UTC-only timestamps, atomic state/event transitions, rollback, and a deterministic
+two-repository stale-snapshot conflict.
+
+All mutable write paths now acquire an immediate SQLite transaction before loading state and
+sampling time. `transition_with_event()` provides the future runner boundary for an exact
+`updated_at` compare-and-swap followed by a merged checkpoint and event insert in the same
+transaction. The refreshed focused/full evidence above includes this hardening. No runner or
+workflow control execution was added.
