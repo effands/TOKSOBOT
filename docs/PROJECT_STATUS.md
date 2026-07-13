@@ -87,12 +87,18 @@ node exists. It intentionally does not reject unreachable nodes or implement lat
 semantics.
 
 Value lookup supports mapping keys and non-negative numeric indexes into non-string sequences,
-including the immutable `MappingProxyType` and tuple values produced by Task 2. Missing paths raise a
-dedicated `MissingValue`, while present `None` remains a normal value. An empty path returns the root
-value. Conditions support only `equals`, `not_equals`, `exists`, and `not_exists`; equality treats
-booleans as distinct from integers and does not evaluate or execute path text.
+including the immutable `MappingProxyType` and tuple values produced by Task 2. Unescaped dots split
+path segments, `\.` addresses a literal dot in a key, and `\\` addresses a literal backslash; empty
+segments, dangling escapes, and other escape forms raise `PathSyntaxError`. Missing valid paths raise
+the separate `MissingValue`, while present `None` remains a normal value. The empty overall path
+explicitly returns the root value.
 
-The fresh Task 3 handoff gate passed with `15 passed` in the focused suite, `141 passed` in the full
+Conditions support only `equals`, `not_equals`, `exists`, and `not_exists`. Equality recursively
+compares mapping key sets and ordered sequence items; boolean leaves remain distinct from integer or
+float leaves at every nesting level, while compatible numeric leaves use normal equality. Path text
+is never evaluated or executed.
+
+The fresh Task 3 handoff gate passed with `25 passed` in the focused suite, `152 passed` in the full
 offscreen suite, `All checks passed!` from Ruff, no mypy issues in 15 source files, and exit code 0
 from `git diff --check`. Persistence, action execution, checkpoints, reachability validation, and the
 workflow runner remain unimplemented.

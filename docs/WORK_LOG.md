@@ -150,16 +150,20 @@ diagnostics, safe mapping/sequence dotted-path lookup, an explicit missing-value
 four approved condition operators without dynamic code evaluation.
 
 Boundary tests cover immutable mapping/tuple input, invalid sequence indexes, present `None` versus
-missing data, empty-path root lookup, existence and equality operators, boolean/integer distinction,
-duplicate condition targets, both loop routes, node key/ID mismatch, missing end nodes, and the
-explicit Task 3 decision not to reject unreachable nodes. This task does not add reachability,
-loop body-exit validation, persistence, action execution, checkpoints, or runner behavior.
+missing data, empty-path root lookup, existence and equality operators, duplicate condition targets,
+both loop routes, node key/ID mismatch, missing end nodes, and the explicit Task 3 decision not to
+reject unreachable nodes. A quality-review TDD cycle added an unambiguous escaped path grammar:
+unescaped dots split segments, `\.` addresses a literal dot, and `\\` addresses a literal backslash;
+malformed paths raise stable `PathSyntaxError` diagnostics. Recursive JSON-aware equality now checks
+mapping keys and ordered sequence items while keeping boolean leaves distinct from numbers at every
+depth. This task does not add reachability, loop body-exit validation, persistence, action execution,
+checkpoints, or runner behavior.
 
 Fresh final verification:
 
 - `python -m pytest tests/workflows/test_validation.py tests/workflows/test_values.py -v` -
-  `15 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `141 passed`.
+  `25 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `152 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 15 source files`.
 - `git diff --check` - exit code 0.

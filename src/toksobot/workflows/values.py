@@ -1,4 +1,9 @@
-"""Safe workflow value lookup and condition evaluation."""
+r"""Safe workflow value lookup and recursive JSON-aware condition evaluation.
+
+An empty path resolves to the root value. Otherwise, unescaped dots separate
+segments, ``\.`` addresses a literal dot, and ``\\`` addresses a literal
+backslash. Empty segments and unsupported or dangling escapes are syntax errors.
+"""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -10,13 +15,45 @@ class MissingValue(LookupError):
     """Raised when a dotted path cannot be resolved."""
 
 
+class PathSyntaxError(ValueError):
+    """Raised when a dotted path does not follow the supported grammar."""
+
+
+def _path_segments(path: str) -> tuple[str, ...]:
+    segments: list[str] = []
+    segment: list[str] = []
+    escaped = False
+    for character in path:
+        if escaped:
+            if character not in {".", "\\"}:
+                raise PathSyntaxError(f"unsupported path escape: \\{character}")
+            segment.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == ".":
+            if not segment:
+                raise PathSyntaxError("path contains an empty segment")
+            segments.append("".join(segment))
+            segment = []
+        else:
+            segment.append(character)
+
+    if escaped:
+        raise PathSyntaxError("path ends with a dangling escape")
+    if not segment:
+        raise PathSyntaxError("path contains an empty segment")
+    segments.append("".join(segment))
+    return tuple(segments)
+
+
 def resolve_value(data: Any, path: str) -> Any:
-    """Resolve mapping keys and non-negative sequence indexes without executing code."""
+    """Resolve escaped mapping keys and non-negative sequence indexes safely."""
     if not path:
         return data
 
     current = data
-    for part in path.split("."):
+    for part in _path_segments(path):
         if isinstance(current, Mapping) and part in current:
             current = current[part]
             continue
@@ -36,9 +73,26 @@ def resolve_value(data: Any, path: str) -> Any:
 
 
 def _values_equal(left: Any, right: Any) -> bool:
-    if isinstance(left, bool) != isinstance(right, bool):
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        return set(left) == set(right) and all(
+            _values_equal(left[key], right[key]) for key in left
+        )
+    if _is_json_sequence(left) and _is_json_sequence(right):
+        return len(left) == len(right) and all(
+            _values_equal(left_item, right_item)
+            for left_item, right_item in zip(left, right, strict=True)
+        )
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    if type(left) is not type(right):
         return False
     return bool(left == right)
+
+
+def _is_json_sequence(value: Any) -> bool:
+    return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))
 
 
 def evaluate_condition(data: Any, condition: Condition) -> bool:
