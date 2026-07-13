@@ -7,6 +7,7 @@ from pytestqt.qtbot import QtBot
 
 from toksobot.app import DeviceController, build_window, center_window
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
+from toksobot.ui.control_wall import ControlWall
 from toksobot.ui.main_window import MainWindow
 from toksobot.ui.themes import DEFAULT_THEME
 
@@ -87,6 +88,18 @@ def test_build_window_composes_persistent_theme_store(qtbot: QtBot) -> None:
             store_type.assert_called_once()
         finally:
             controller.shutdown()
+
+
+def test_build_window_uses_one_canonical_dashboard_control_wall(qtbot: QtBot) -> None:
+    window, controller = build_window()
+    qtbot.addWidget(window)
+    try:
+        assert controller._screen_fleet is not None
+        assert controller._screen_fleet._wall is window.dashboard_control_wall
+        assert window.control_wall is window.dashboard_control_wall
+        assert len(window.findChildren(ControlWall)) == 1
+    finally:
+        controller.shutdown()
 
 
 def test_center_window_places_frame_in_available_screen_geometry(qtbot: QtBot) -> None:

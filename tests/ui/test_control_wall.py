@@ -1,4 +1,5 @@
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
@@ -41,10 +42,11 @@ def test_dashboard_summary_and_wall_follow_one_device_snapshot(qtbot: QtBot) -> 
     qtbot.addWidget(window)
     devices = [safe_device("SAFE-1"), safe_device("SAFE-2")]
 
-    with qtbot.waitSignal(window.devices_changed, timeout=1000) as signal:
-        window.set_devices(devices)
+    signal = QSignalSpy(window.devices_changed)
+    window.set_devices(devices)
 
-    assert signal.args == [devices]
+    assert signal.count() == 1
+    assert signal.at(0) == [devices]
     assert window.dashboard_connected_label.text() == "2 connected"
     assert window.dashboard_ready_label.text() == "2 ready"
     assert window.dashboard_attention_label.text() == "0 attention"
@@ -56,10 +58,11 @@ def test_discovery_error_clears_dashboard_once(qtbot: QtBot) -> None:
     qtbot.addWidget(window)
     window.set_devices([safe_device()])
 
-    with qtbot.waitSignal(window.devices_changed, timeout=1000) as signal:
-        window.show_discovery_error("unavailable")
+    signal = QSignalSpy(window.devices_changed)
+    window.show_discovery_error("unavailable")
 
-    assert signal.args == [[]]
+    assert signal.count() == 1
+    assert signal.at(0) == [[]]
     assert window.dashboard_connected_label.text() == "0 connected"
     assert window.dashboard_ready_label.text() == "0 ready"
     assert window.dashboard_attention_label.text() == "0 attention"

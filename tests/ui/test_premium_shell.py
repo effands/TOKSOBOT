@@ -96,6 +96,7 @@ def test_shell_starts_on_dashboard_with_live_wall(qtbot: QtBot) -> None:
     assert window.current_page_key == "dashboard"
     assert window.nav_buttons["dashboard"].isChecked()
     assert window.dashboard_control_wall is window.control_wall
+    assert window.dashboard_page.isAncestorOf(window.control_wall)
     assert window.page_stack.currentWidget() is window.dashboard_page
 
 
