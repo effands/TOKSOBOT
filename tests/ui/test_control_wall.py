@@ -115,6 +115,28 @@ def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
     assert wall.grid.alignment() & Qt.AlignmentFlag.AlignTop
 
 
+def test_ten_compact_cards_fit_dense_dashboard_row_at_wide_size(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1280, 760)
+    wall.show()
+    wall.set_devices([safe_device(f"SAFE-{index}") for index in range(10)])
+    QApplication.processEvents()
+
+    positions = [
+        wall.grid.getItemPosition(wall.grid.indexOf(wall.card_for(f"SAFE-{index}")))
+        for index in range(10)
+    ]
+
+    assert len({column for row, column, _, _ in positions if row == 0}) >= 8
+    assert wall.grid.horizontalSpacing() == 6
+    assert wall.grid.verticalSpacing() == 6
+    assert wall.grid.contentsMargins().left() == 0
+    assert wall.grid.contentsMargins().top() == 0
+
+
 def test_compact_badge_style_uses_each_theme_palette() -> None:
     for theme in ThemeName:
         stylesheet = build_stylesheet(theme)
@@ -167,10 +189,10 @@ def test_wall_reflows_cards_without_stale_grid_positions(qtbot: QtBot) -> None:
     assert narrow_positions == {
         (0, 0, 1, 1),
         (0, 1, 1, 1),
+        (0, 2, 1, 1),
         (1, 0, 1, 1),
         (1, 1, 1, 1),
-        (2, 0, 1, 1),
-        (2, 1, 1, 1),
+        (1, 2, 1, 1),
     }
 
 
@@ -195,7 +217,7 @@ def test_dashboard_wall_reflows_with_settled_viewport_width(qtbot: QtBot) -> Non
         ]
         observed_columns.append(len({column for row, column, _, _ in positions if row == 0}))
         expected_columns.append(
-            min(10, (wall.scroll_area.viewport().width() + spacing) // (200 + spacing))
+            min(10, (wall.scroll_area.viewport().width() + spacing) // (125 + spacing))
         )
 
     assert observed_columns == expected_columns
@@ -219,7 +241,9 @@ def test_wall_reflows_when_viewport_resizes_after_layout_settles(qtbot: QtBot) -
     ]
     columns = len({column for row, column, _, _ in positions if row == 0})
     spacing = wall.grid.horizontalSpacing()
-    expected = (wall.scroll_area.viewport().width() + spacing) // (200 + spacing)
+    expected = min(
+        10, (wall.scroll_area.viewport().width() + spacing) // (125 + spacing)
+    )
 
     assert columns == expected
 

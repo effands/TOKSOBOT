@@ -258,7 +258,12 @@ def build_stylesheet(name: ThemeName) -> str:
         padding: 0;
     }}
     QFrame#devicePreviewCard:hover {{ border-color: {palette.border_strong}; }}
+    QFrame#devicePreviewCard:focus,
     QFrame#devicePreviewCard[selected="true"] {{ border: 2px solid {palette.accent}; }}
+    QFrame#devicePreviewCard[degraded="true"] {{
+        border: 1px solid {palette.warning};
+        background-color: {palette.warning_soft};
+    }}
     QLabel#deviceNumberBadge {{
         padding: 2px 5px;
         border: 1px solid {palette.border_strong};

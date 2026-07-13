@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
+from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.ui.components import (
     AnimatedStackedWidget,
     MetricCard,
@@ -114,6 +115,41 @@ def test_shell_navigation_avoids_live_page_fade_artifacts(qtbot: QtBot) -> None:
         window.page_stack.widget(index).graphicsEffect() is None
         for index in range(window.page_stack.count())
     )
+
+
+def test_rapid_sidebar_navigation_is_artifact_free_with_panel_open_or_closed(
+    qtbot: QtBot,
+) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
+    window.resize(1280, 760)
+    window.set_devices(
+        [
+            AndroidDevice(
+                "SAFE-1",
+                DeviceState.ONLINE,
+                ConnectionKind.USB,
+                model="Test Phone",
+            )
+        ]
+    )
+    window.show()
+    window.dashboard_control_wall.open_focus("SAFE-1")
+
+    for panel_open in (True, False):
+        for key in ("devices", "workflows", "settings", "dashboard") * 3:
+            window.nav_buttons[key].click()
+        if panel_open:
+            assert window.dashboard_control_wall.floating_panel.isVisibleTo(window)
+            window.dashboard_control_wall.close_focus()
+        else:
+            assert window.dashboard_control_wall.floating_panel.isHidden()
+
+        assert not window.page_stack.animations_enabled
+        assert all(
+            window.page_stack.widget(index).graphicsEffect() is None
+            for index in range(window.page_stack.count())
+        )
 
 
 def test_shell_navigates_from_dashboard_to_settings(qtbot: QtBot) -> None:

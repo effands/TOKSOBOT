@@ -26,6 +26,29 @@ def test_each_theme_builds_semantic_component_styles() -> None:
         assert THEMES[name].accent in stylesheet
 
 
+def test_each_theme_styles_compact_and_floating_focus_states_semantically() -> None:
+    for name in ThemeName:
+        stylesheet = build_stylesheet(name)
+        palette = THEMES[name]
+        selected_rule = stylesheet.split(
+            'QFrame#devicePreviewCard[selected="true"] {', 1
+        )[1].split("}", 1)[0]
+        degraded_rule = stylesheet.split(
+            'QFrame#devicePreviewCard[degraded="true"] {', 1
+        )[1].split("}", 1)[0]
+
+        assert "QLabel#deviceNumberBadge {" in stylesheet
+        assert "QFrame#floatingFocusPanel {" in stylesheet
+        assert "QFrame#floatingPanelHeader {" in stylesheet
+        assert "QFrame#floatingPanelHeader:focus {" in stylesheet
+        assert "QFrame#devicePreviewCard:focus," in stylesheet
+        assert 'QFrame#devicePreviewCard[selected="true"] {' in stylesheet
+        assert 'QFrame#devicePreviewCard[degraded="true"] {' in stylesheet
+        assert palette.accent in selected_rule
+        assert palette.warning in degraded_rule
+        assert palette.warning_soft in degraded_rule
+
+
 def test_theme_palettes_have_distinct_backgrounds_and_names() -> None:
     assert len({palette.background for palette in THEMES.values()}) == 3
     assert len({palette.display_name for palette in THEMES.values()}) == 3

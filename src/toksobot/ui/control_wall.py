@@ -30,6 +30,9 @@ from toksobot.ui.device_preview import DevicePreviewCard
 from toksobot.ui.floating_panel import FloatingFocusPanel
 from toksobot.ui.screen_worker import ScreenSessionController
 
+_COMPACT_CARD_WIDTH = 125
+_COMPACT_CARD_GAP = 6
+
 
 class ControlWall(QWidget):
     command_requested = Signal(str, object)
@@ -65,8 +68,8 @@ class ControlWall(QWidget):
         self.grid_host.setObjectName("controlWallCanvas")
         self.grid = QGridLayout(self.grid_host)
         self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setHorizontalSpacing(12)
-        self.grid.setVerticalSpacing(12)
+        self.grid.setHorizontalSpacing(_COMPACT_CARD_GAP)
+        self.grid.setVerticalSpacing(_COMPACT_CARD_GAP)
         self.grid.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
@@ -202,8 +205,14 @@ class ControlWall(QWidget):
 
     def _reflow(self) -> None:
         width = max(1, self.scroll_area.viewport().width())
-        spacing = self.grid.horizontalSpacing()
-        columns = max(1, min(10, (width + spacing) // (200 + spacing)))
+        columns = max(
+            1,
+            min(
+                10,
+                (width + _COMPACT_CARD_GAP)
+                // (_COMPACT_CARD_WIDTH + _COMPACT_CARD_GAP),
+            ),
+        )
         for card in self._cards.values():
             self.grid.removeWidget(card)
         for index, card in enumerate(self._cards.values()):
