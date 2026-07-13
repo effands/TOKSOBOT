@@ -2,6 +2,32 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Device Control Wall preview milestone
+
+The isolated `codex/device-control-wall` branch now contains the first verified live-control
+vertical slice. The Devices page switches between the existing Fleet Table and a responsive Control
+Wall with at most ten cards. Each card preserves the real phone aspect ratio, displays an explicit
+`ADB FALLBACK` badge, accepts tap/swipe input, and opens a focused controller on double-click. The
+focused view provides Back, Home, and Recent controls. Cards can be selected as a leader/follower
+group; commands are normalized per screen and incompatible or unavailable followers are skipped.
+
+Every phone preview runs in its own Qt worker thread. Current preview capture uses guarded ADB
+`exec-out screencap -p`; controls use guarded ADB shell input through `AdbClient`, which remains the
+only subprocess boundary. Session shutdown waits for transport closure. The resolver detects
+whether `scrcpy` is installed but does not claim or activate an embedded scrcpy backend. Therefore
+the current fallback is intentionally low-rate polling, not high-FPS streaming.
+
+A synthetic native render matrix covered two-card and ten-card layouts under Obsidian Aurora,
+Midnight Steel, and Adaptive Frost. The temporary matrix stayed outside the repository and used
+fictional identifiers and generated frames. An aggregate-only authorized-device smoke test found
+one ready device, received a real in-memory preview frame, then exercised the composed Control Wall
+for four seconds: one card and one live preview were observed. No screenshot, serial, model,
+foreground content, or command payload was retained.
+
+The mandatory post-documentation verification is recorded in `docs/WORK_LOG.md`. This milestone
+does not implement Flow/Whisk generation, gallery-to-TikTok upload, yellow-cart product selection,
+caption/cover editing, account switching, automatic posting, or visual workflow authoring.
+
 ## Premium desktop UI feature status
 
 The premium desktop UI implementation is integrated into local `main` through `e616194` and has not
@@ -34,10 +60,10 @@ monitor fallback. Focused tests cover both the GUI entry-point metadata and exac
 an injected available-screen rectangle. Fresh follow-up verification passed with `317 passed`,
 `All checks passed!`, no mypy issues in 22 source files, and exit code 0 from `git diff --check`.
 
-The visual workflow builder, Android inspector/recorder, Android actions, Google Labs/Whisk actions,
-TikTok or Shopee actions, product ingestion, account switching, publishing automation, and the
-multi-device scheduler remain unimplemented. Navigation entries for future workspaces state those
-limitations rather than presenting roadmap behavior as available.
+The visual workflow builder, Android inspector/recorder, workflow Android actions, Google
+Labs/Whisk actions, TikTok or Shopee actions, product ingestion, account switching, publishing
+automation, and the multi-device scheduler remain unimplemented. Navigation entries for future
+workspaces state those limitations rather than presenting roadmap behavior as available.
 
 Integrated milestone 2 baseline: `main` at `4c512dd` (includes milestone 1 commit `9c0e8be`).
 Branch: `main`. Local integration is complete; `origin/main` remains at `fb4f7e8` until an explicit

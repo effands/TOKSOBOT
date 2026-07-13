@@ -428,6 +428,39 @@ Fresh verification:
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+## 2026-07-13 - Device Control Wall preview
+
+The first preview/control slice was implemented on `codex/device-control-wall` through focused
+RED/GREEN cycles:
+
+- Immutable screen sizes, frames, normalized pointer/swipe/navigation commands, letterbox mapping,
+  and follower projection were added without Qt dependencies.
+- `AdbClient` gained guarded binary device execution. `AdbScreenTransport` now captures PNG frames
+  and maps normalized input to tap, swipe, Back, Home, and Recent without moving subprocess work
+  into UI code.
+- A latest-frame mailbox, conservative adaptive polling, health/orientation eligibility, and
+  categorical group fan-out isolate slow or failed followers.
+- Each preview session owns a worker thread and deterministic transport shutdown. The UI adds
+  themed compact cards, truthful fallback badges, direct pointer input, a responsive ten-card wall,
+  and double-click focus controls.
+- Application composition now creates the screen fleet beside device discovery. Device snapshots
+  start and stop independent sessions without duplicating cards; the old Fleet Table remains
+  available.
+- A pure dependency resolver reports scrcpy availability while keeping ADB fallback active until an
+  embedded scrcpy transport exists.
+
+Synthetic native rendering covered two and ten cards across all three themes using temporary files
+outside the repository. An aggregate-only hardware smoke received a real preview frame and the
+composed wall reported one card with one live preview; no device identity or screen content was
+retained. Automatic platform workflows and publishing remain unimplemented.
+
+Fresh final verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest` - `356 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Milestone 2 acceptance and handoff
 
 The public-API acceptance scenario in `tests/workflows/test_milestone_acceptance.py` stores catalog

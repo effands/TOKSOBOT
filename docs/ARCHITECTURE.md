@@ -1,12 +1,14 @@
 # Implemented architecture
 
-TOKSO BOT 0.2.0 contains two independent implemented areas: the PySide6/ADB device-fleet foundation
-and the framework-independent durable workflow engine. Planned platform automation is not present.
+TOKSO BOT 0.2.0 contains three independent implemented areas: the PySide6/ADB device-fleet
+foundation, its live Device Control Wall, and the framework-independent durable workflow engine.
+Planned platform automation is not present.
 
 ## Dependency and data flow
 
 ```text
 PySide6 UI -> DeviceController -> worker/service protocol -> DeviceService -> AdbClient -> adb.exe
+Control Wall -> ScreenFleetController -> per-device QThread -> AdbScreenTransport -> AdbClient
 
 Application composition -> WorkflowRunner -> ActionRegistry -> typed async action handler
                                       |-> WorkflowRepository protocol -> SQLite adapter
@@ -71,8 +73,21 @@ conversion errors.
 implements discovery behind a protocol; `devices/adb_client.py` is the sole subprocess boundary;
 and `devices/adb_parser.py` remains pure. Blocking ADB operations run on the worker thread.
 
+The Control Wall keeps screen values, normalized commands, adaptive-rate policy, and group
+eligibility in the Qt-free `screens/` package. `ScreenSurface` performs only PNG decoding, painting,
+and normalized pointer-event emission. Every active device owns an independent
+`ScreenSessionController`/`QThread`; the worker calls the transport, drops stale presentation state,
+serializes control commands, and closes deterministically. The current transport is the explicitly
+labelled ADB fallback: `exec-out screencap -p` for preview plus guarded `input` tap, swipe, Back,
+Home, and Recent commands. Group fan-out starts with normalized commands and skips followers whose
+known health or orientation is incompatible. No UI module invokes a subprocess.
+
 ## Explicit limitations
 
-The current code has no visual builder, no recorder, no Android actions, no Google Flow actions,
-no TikTok actions, and no multi-device scheduler. It does not implement product/asset jobs, OCR,
-screen streaming, real-device workflow execution, CAPTCHA/OTP/MFA bypass, or account verification.
+The current code has no visual workflow builder, recorder, selector engine, Google Flow/Whisk
+actions, affiliate product actions, or multi-device workflow scheduler. It has no TikTok actions;
+the Control Wall is manual screen control only. It does not
+implement product/asset jobs, OCR, embedded scrcpy video streaming, real-device workflow execution,
+CAPTCHA/OTP/MFA bypass, or account verification. A pure dependency resolver reports whether
+`scrcpy` exists, but the active backend remains the truthful ADB polling fallback until the embedded
+scrcpy protocol is implemented and verified.
