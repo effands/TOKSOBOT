@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
@@ -135,16 +136,26 @@ def test_rapid_sidebar_navigation_is_artifact_free_with_panel_open_or_closed(
     )
     window.show()
     window.dashboard_control_wall.open_focus("SAFE-1")
+    QApplication.processEvents()
 
+    sequence = ("devices", "workflows", "settings", "dashboard") * 3
     for panel_open in (True, False):
-        for key in ("devices", "workflows", "settings", "dashboard") * 3:
+        for key in sequence:
             window.nav_buttons[key].click()
-        if panel_open:
-            assert window.dashboard_control_wall.floating_panel.isVisibleTo(window)
-            window.dashboard_control_wall.close_focus()
-        else:
-            assert window.dashboard_control_wall.floating_panel.isHidden()
+            QApplication.processEvents()
+            current_page = window.page_stack.widget(window._page_indexes[key])
 
+            assert window.page_stack.currentWidget() is current_page
+            assert not current_page.grab().toImage().isNull()
+            assert window.dashboard_control_wall.floating_panel.isVisibleTo(
+                window
+            ) is (panel_open and key == "dashboard")
+
+        if panel_open:
+            window.dashboard_control_wall.close_focus()
+            QApplication.processEvents()
+
+        assert window.dashboard_control_wall.floating_panel.isHidden()
         assert not window.page_stack.animations_enabled
         assert all(
             window.page_stack.widget(index).graphicsEffect() is None

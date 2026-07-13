@@ -1,8 +1,16 @@
 import pytest
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMargins, QPoint, Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import (
+    QBuffer,
+    QByteArray,
+    QEvent,
+    QIODevice,
+    QMargins,
+    QPoint,
+    Qt,
+)
+from PySide6.QtGui import QColor, QImage, QKeyEvent
 from PySide6.QtTest import QSignalSpy
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QWidget
 from pytestqt.qtbot import QtBot
 
 from toksobot.screens.models import PointerAction, StreamMode
@@ -33,6 +41,63 @@ def test_compact_card_shows_only_numeric_alias_and_screen(qtbot: QtBot) -> None:
     assert not hasattr(card, "fps_label")
     assert not card.group_checkbox.isVisibleTo(card)
     assert not card.alias_label.isVisibleTo(card)
+
+
+def test_compact_cards_are_tab_reachable_and_activate_once_from_keyboard(
+    qtbot: QtBot,
+) -> None:
+    wall = QWidget()
+    layout = QHBoxLayout(wall)
+    first = DevicePreviewCard("Phone 01")
+    second = DevicePreviewCard("Phone 02")
+    layout.addWidget(first)
+    layout.addWidget(second)
+    qtbot.addWidget(wall)
+    wall.show()
+    first.setFocus()
+    QApplication.processEvents()
+
+    assert first.hasFocus()
+
+    qtbot.keyClick(first, Qt.Key.Key_Tab)
+    assert second.hasFocus()
+
+    focused = QSignalSpy(second.focus_requested)
+    commands = QSignalSpy(second.command_requested)
+    for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+        qtbot.keyClick(second, key)
+    qtbot.keyClick(second, Qt.Key.Key_Down)
+
+    assert focused.count() == 3
+    assert commands.count() == 0
+
+
+@pytest.mark.parametrize(
+    "key,text",
+    (
+        (Qt.Key.Key_Return, "\r"),
+        (Qt.Key.Key_Enter, "\r"),
+        (Qt.Key.Key_Space, " "),
+    ),
+)
+def test_compact_card_ignores_auto_repeat_activation(
+    qtbot: QtBot, key: Qt.Key, text: str
+) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    focused = QSignalSpy(card.focus_requested)
+    repeated = QKeyEvent(
+        QEvent.Type.KeyPress,
+        key,
+        Qt.KeyboardModifier.NoModifier,
+        text,
+        True,
+        2,
+    )
+
+    QApplication.sendEvent(card, repeated)
+
+    assert focused.count() == 0
 
 
 def test_compact_card_uses_dense_screen_first_bounds(qtbot: QtBot) -> None:

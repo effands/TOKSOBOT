@@ -107,6 +107,7 @@ class ControlWall(QWidget):
         removed = set(self._cards) - set(unique)
         for serial in removed:
             card = self._cards.pop(serial)
+            self._set_card_state(card, "selected", False)
             self.grid.removeWidget(card)
             card.deleteLater()
             self._frames.pop(serial, None)
@@ -144,7 +145,11 @@ class ControlWall(QWidget):
         card = self._cards.get(serial)
         if card is None:
             return
+        previous_card = self._cards.get(self._focused_serial or "")
+        if previous_card is not None and previous_card is not card:
+            self._set_card_state(previous_card, "selected", False)
         self._focused_serial = serial
+        self._set_card_state(card, "selected", True)
         frame = self._frames.get(serial)
         self.floating_panel.open_for(
             card.accessibleName(), frame.png_bytes if frame is not None else None
@@ -155,13 +160,16 @@ class ControlWall(QWidget):
         self._focused_serial = None
         self.floating_panel.hide()
         if serial is not None and serial in self._cards:
-            self._cards[serial].setFocus(Qt.FocusReason.OtherFocusReason)
+            card = self._cards[serial]
+            self._set_card_state(card, "selected", False)
+            card.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def update_frame(self, serial: str, frame: ScreenFrame) -> None:
         card = self._cards.get(serial)
         if card is None:
             return
         self._frames[serial] = frame
+        self._set_card_state(card, "degraded", False)
         card.set_frame(frame.png_bytes)
         card.set_status("Live")
         if serial == self._focused_serial:
@@ -170,7 +178,18 @@ class ControlWall(QWidget):
     def update_status(self, serial: str, message: str, *, error: bool = False) -> None:
         card = self._cards.get(serial)
         if card is not None:
+            self._set_card_state(card, "degraded", error)
             card.set_status(message, error=error)
+
+    @staticmethod
+    def _set_card_state(card: DevicePreviewCard, name: str, value: bool) -> None:
+        if card.property(name) is value:
+            return
+        card.setProperty(name, value)
+        style = card.style()
+        style.unpolish(card)
+        style.polish(card)
+        card.update()
 
     def selected_group_serials(self) -> tuple[str, ...]:
         return tuple(

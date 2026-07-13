@@ -1,5 +1,5 @@
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QMouseEvent, QPainter, QPaintEvent, QPixmap
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -140,6 +140,7 @@ class DevicePreviewCard(QFrame):
         del mode
         self.setObjectName("devicePreviewCard")
         self.setProperty("selected", False)
+        self.setProperty("degraded", False)
         self.setAccessibleName(alias)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(110, 210)
@@ -182,6 +183,18 @@ class DevicePreviewCard(QFrame):
 
     def set_fps(self, frames_per_second: float) -> None:
         del frames_per_second
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Enter,
+            Qt.Key.Key_Space,
+        ):
+            if not event.isAutoRepeat():
+                self.focus_requested.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:

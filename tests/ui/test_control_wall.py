@@ -150,6 +150,61 @@ def test_compact_badge_style_uses_each_theme_palette() -> None:
         assert f"border: 1px solid {palette.border_strong};" in badge_rule
 
 
+def test_focus_and_health_drive_runtime_card_semantic_states(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    first = safe_device("SAFE-1")
+    second = safe_device("SAFE-2")
+    wall.set_devices([first, second])
+    first_card = wall.card_for("SAFE-1")
+    second_card = wall.card_for("SAFE-2")
+
+    wall.open_focus("SAFE-1")
+    assert first_card.property("selected") is True
+    assert second_card.property("selected") is False
+
+    wall.open_focus("SAFE-2")
+    assert first_card.property("selected") is False
+    assert second_card.property("selected") is True
+
+    wall.update_status("SAFE-2", "capture unavailable", error=True)
+    assert second_card.property("degraded") is True
+
+    wall.update_frame(
+        "SAFE-2", ScreenFrame(fake_png(), ScreenSize(108, 192), 1, 1.0)
+    )
+    assert second_card.property("degraded") is False
+
+    wall.close_focus()
+    assert second_card.property("selected") is False
+
+    wall.open_focus("SAFE-1")
+    wall.set_devices([second])
+    assert first_card.property("selected") is False
+    assert wall.focused_serial is None
+
+
+def test_runtime_semantic_borders_render_from_each_theme_palette(qtbot: QtBot) -> None:
+    for theme in ThemeName:
+        wall = ControlWall()
+        qtbot.addWidget(wall)
+        wall.setStyleSheet(build_stylesheet(theme))
+        wall.resize(400, 500)
+        wall.set_devices([safe_device()])
+        wall.show()
+        wall.open_focus("SAFE-1")
+        QApplication.processEvents()
+        card = wall.card_for("SAFE-1")
+
+        selected_border = card.grab().toImage().pixelColor(0, card.height() // 2)
+        assert selected_border.name().upper() == THEMES[theme].accent.upper()
+
+        wall.update_status("SAFE-1", "capture unavailable", error=True)
+        QApplication.processEvents()
+        degraded_border = card.grab().toImage().pixelColor(0, card.height() // 2)
+        assert degraded_border.name().upper() == THEMES[theme].warning.upper()
+
+
 def test_wall_blank_canvas_uses_each_theme_background(qtbot: QtBot) -> None:
     for theme in ThemeName:
         wall = ControlWall()
