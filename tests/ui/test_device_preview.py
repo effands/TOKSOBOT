@@ -1,7 +1,8 @@
 import pytest
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMargins, QPoint, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
+from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from toksobot.screens.models import PointerAction, StreamMode
@@ -26,6 +27,35 @@ def test_card_preserves_frame_aspect_ratio_and_truthful_mode(qtbot: QtBot) -> No
 
     assert card.screen_surface.content_aspect_ratio == 108 / 192
     assert card.mode_badge.text() == "ADB FALLBACK"
+
+
+def test_preview_card_has_bounded_phone_farm_size(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+
+    assert 180 <= card.minimumWidth() <= card.maximumWidth() <= 220
+    assert card.maximumWidth() == 220
+    assert card.minimumHeight() == 340
+    assert card.maximumHeight() == 430
+
+
+def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) -> None:
+    controller = FocusController()
+    qtbot.addWidget(controller)
+    layout = controller.layout()
+
+    assert layout is not None
+    assert layout.contentsMargins() == QMargins(8, 8, 8, 8)
+    assert layout.spacing() == 6
+    controller.resize(800, 700)
+    controller.show()
+    QApplication.processEvents()
+    assert controller.close_button.geometry().bottom() < (
+        controller.screen_surface.geometry().top()
+    )
+    assert controller.screen_surface.geometry().bottom() < (
+        controller.back_button.geometry().top()
+    )
 
 
 def test_double_click_requests_focus(qtbot: QtBot) -> None:

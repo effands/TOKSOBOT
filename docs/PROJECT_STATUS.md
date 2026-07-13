@@ -53,6 +53,15 @@ Fresh pre-documentation verification passed with `315 passed`, `All checks passe
 in 22 source files, and exit code 0 from `git diff --check`. The final post-documentation gate is
 recorded in `docs/WORK_LOG.md`.
 
+## Dashboard phone wall - compact preview grid
+
+Dashboard preview cards are verified at a 190-220 px bounded width and 340-430 px bounded height,
+with fixed horizontal and preferred vertical sizing. The control-wall grid aligns cards top-left,
+uses an approximately 200 px responsive column target capped at ten columns, and clears old layout
+placements before reflow. Focus-controller margins and spacing are reduced while its header and
+navigation controls remain outside the screen surface. Existing preview interaction and telemetry
+behavior remains covered by the complete offscreen suite.
+
 A startup follow-up replaces the console entry point with a Windows GUI entry point, so launching
 `toksobot.exe` no longer opens a CMD/Terminal window. The installed executable was inspected as PE
 subsystem 2. Startup also centers the window on the monitor containing the cursor, with a primary

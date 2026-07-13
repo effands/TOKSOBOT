@@ -312,6 +312,26 @@ Fresh final verification:
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+## 2026-07-13 - Compact Dashboard phone wall previews
+
+Focused TDD first produced four expected failures: preview cards had no maximum width, the wall did
+not provide the required top-left layout contract, resize placement did not match the responsive
+target, and FocusController retained 14 px margins with 10 px spacing. The implementation bounds
+cards to a portrait-friendly 190-220 px width and 340-430 px height, applies fixed/preferred size
+policies, aligns the grid top-left, derives up to ten columns from a 200 px target plus spacing, and
+removes prior widget placements before re-adding cards. Focus controls now use 8 px margins and 6 px
+spacing without overlapping the screen content.
+
+Fresh verification:
+
+- Focused RED run: `4 failed, 15 passed`.
+- Focused GREEN run: `19 passed in 0.26s`.
+- Focused plus screen-worker regressions: `23 passed in 0.26s`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `365 passed`.
+- `python -m ruff check src/toksobot/ui/control_wall.py src/toksobot/ui/device_preview.py tests/ui/test_control_wall.py tests/ui/test_device_preview.py` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 Fresh cancellation/backoff hardening verification:
 
 - `python -m pytest tests/workflows/test_runner_actions.py -q` - `20 passed`.

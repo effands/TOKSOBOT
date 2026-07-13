@@ -1,4 +1,4 @@
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -86,6 +86,47 @@ def test_wall_limits_preview_cards_to_ten(qtbot: QtBot) -> None:
     wall.set_devices(devices)
 
     assert wall.card_count == 10
+
+
+def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1200, 700)
+    wall.set_devices([safe_device()])
+
+    card = wall.card_for("SAFE-1")
+
+    assert card.maximumWidth() == 220
+    assert wall.grid.alignment() & Qt.AlignmentFlag.AlignLeft
+    assert wall.grid.alignment() & Qt.AlignmentFlag.AlignTop
+
+
+def test_wall_reflows_cards_without_stale_grid_positions(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1200, 700)
+    wall.show()
+    wall.set_devices([safe_device(f"SAFE-{index}") for index in range(6)])
+    QApplication.processEvents()
+
+    sixth = wall.card_for("SAFE-5")
+    wide_position = wall.grid.getItemPosition(wall.grid.indexOf(sixth))
+    wall.resize(450, 700)
+    QApplication.processEvents()
+    narrow_positions = {
+        wall.grid.getItemPosition(wall.grid.indexOf(wall.card_for(f"SAFE-{index}")))
+        for index in range(6)
+    }
+
+    assert wide_position[:2] != (2, 1)
+    assert narrow_positions == {
+        (0, 0, 1, 1),
+        (0, 1, 1, 1),
+        (1, 0, 1, 1),
+        (1, 1, 1, 1),
+        (2, 0, 1, 1),
+        (2, 1, 1, 1),
+    }
 
 
 def test_focus_request_opens_large_controller(qtbot: QtBot) -> None:

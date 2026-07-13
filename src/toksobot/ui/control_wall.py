@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QObject, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
@@ -65,6 +65,9 @@ class ControlWall(QWidget):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setHorizontalSpacing(12)
         self.grid.setVerticalSpacing(12)
+        self.grid.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
         self.scroll_area.setWidget(self.grid_host)
         self.scroll_area.hide()
         wall_layout.addWidget(self.scroll_area, 1)
@@ -172,7 +175,10 @@ class ControlWall(QWidget):
 
     def _reflow(self) -> None:
         width = max(1, self.scroll_area.viewport().width())
-        columns = max(1, min(5, width // 220))
+        spacing = self.grid.horizontalSpacing()
+        columns = max(1, min(10, (width + spacing) // (200 + spacing)))
+        for card in self._cards.values():
+            self.grid.removeWidget(card)
         for index, card in enumerate(self._cards.values()):
             self.grid.addWidget(card, index // columns, index % columns)
 
