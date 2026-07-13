@@ -154,6 +154,7 @@ class MainWindow(QMainWindow):
 
         self.page_stack = AnimatedStackedWidget()
         self.page_stack.setObjectName("pageStack")
+        self.page_stack.set_animations_enabled(False)
         self._add_page("dashboard", self._build_dashboard_page())
         self._add_page("devices", self._build_devices_page())
         self.dashboard_refresh_button.clicked.connect(self.refresh_button.click)

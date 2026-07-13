@@ -69,6 +69,13 @@ All three themes paint the unused wall area with their own `background_alt` colo
 native Windows scroll-area white. Preview cards, layout behavior, and device-control behavior are
 unchanged. A render-level regression test samples a blank viewport pixel for every registered theme.
 
+## 2026-07-13 - Stable navigation with live previews
+
+The application shell disables opacity fades on its main page stack. Rapid sidebar navigation now
+switches pages atomically, preventing stale or blended page buffers while live device frames keep
+updating. The reusable stacked-widget component still supports optional fades for surfaces that do
+not contain live previews.
+
 ## Dashboard phone wall - compact preview grid
 
 Dashboard preview cards are verified at a 190-220 px bounded width and 340-430 px bounded height,

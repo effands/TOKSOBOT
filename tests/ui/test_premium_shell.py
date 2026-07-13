@@ -100,6 +100,22 @@ def test_shell_starts_on_dashboard_with_live_wall(qtbot: QtBot) -> None:
     assert window.page_stack.currentWidget() is window.dashboard_page
 
 
+def test_shell_navigation_avoids_live_page_fade_artifacts(qtbot: QtBot) -> None:
+    window = MainWindow(MemoryThemeStore())
+    qtbot.addWidget(window)
+    window.show()
+
+    window.nav_buttons["devices"].click()
+    window.nav_buttons["workflows"].click()
+    window.nav_buttons["dashboard"].click()
+
+    assert not window.page_stack.animations_enabled
+    assert all(
+        window.page_stack.widget(index).graphicsEffect() is None
+        for index in range(window.page_stack.count())
+    )
+
+
 def test_shell_navigates_from_dashboard_to_settings(qtbot: QtBot) -> None:
     window = MainWindow(MemoryThemeStore())
     qtbot.addWidget(window)

@@ -30,6 +30,21 @@ files and reported `0 hits` without printing values. Latest post-documentation v
 - `python -m mypy src` - `Success: no issues found in 33 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+## 2026-07-13 - Rapid sidebar navigation artifact
+
+Native Windows reproduction confirmed that rapid Devices, Workflows, and Dashboard switching could
+capture an opacity-transition frame with stale page content beneath the live Dashboard preview. A
+focused test first failed because the main page stack still enabled animations. The shell now opts
+out of the optional fade for atomic live-page switching; the reusable animation component remains
+available elsewhere.
+
+Fresh pre-documentation verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `377 passed in 10.21s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 33 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Dashboard phone-wall background follows theme
 
 The native Windows render reproduced the unused Dashboard wall canvas as `#EFEFEF`. A focused
