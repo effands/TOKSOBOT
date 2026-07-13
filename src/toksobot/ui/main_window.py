@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
     status_metric_devices: QLabel
     status_metric_adb: QLabel
     status_metric_workflow: QLabel
-    tb_theme_combo: QComboBox
+    tb_theme_btn: QPushButton
     theme_cards: dict[ThemeName, ThemeCard]
 
     def __init__(self, theme_store: ThemeStore | None = None) -> None:
@@ -114,7 +114,7 @@ class MainWindow(QMainWindow):
         self.dev_info_sub = None  # type: ignore
         self.nav_button_list = []
         self.sidebar_headers = []
-        self.tb_theme_combo = None  # type: ignore
+        self.tb_theme_btn = None  # type: ignore
         self.status_metric_devices = None  # type: ignore
         self.status_metric_adb = None  # type: ignore
         self.status_metric_workflow = None  # type: ignore
@@ -296,22 +296,14 @@ class MainWindow(QMainWindow):
         self.tb_settings_btn.clicked.connect(lambda: self._show_page("settings"))
         actions_layout.addWidget(self.tb_settings_btn)
 
-        # Theme Selector combobox
-        self.tb_theme_combo = QComboBox()
-        self.tb_theme_combo.setFixedWidth(120)
-        self.tb_theme_combo.setStyleSheet(
-            "min-height: 24px; max-height: 24px; font-size: 8.5pt;"
+        # Theme Toggle button (Moon/Sun icon)
+        self.tb_theme_btn = QPushButton("🌙")
+        self.tb_theme_btn.setFixedSize(26, 26)
+        self.tb_theme_btn.setStyleSheet(
+            "border: none; background: transparent; font-size: 11pt; color: #EEF0FF;"
         )
-        for t in ThemeName:
-            self.tb_theme_combo.addItem(THEMES[t].display_name, t)
-
-        self.tb_theme_combo.blockSignals(True)
-        idx = self.tb_theme_combo.findData(self.current_theme)
-        if idx >= 0:
-            self.tb_theme_combo.setCurrentIndex(idx)
-        self.tb_theme_combo.blockSignals(False)
-        self.tb_theme_combo.currentIndexChanged.connect(self._on_toolbar_theme_changed)
-        actions_layout.addWidget(self.tb_theme_combo)
+        self.tb_theme_btn.clicked.connect(self._toggle_theme)
+        actions_layout.addWidget(self.tb_theme_btn)
 
         # Notification bell
         self.tb_bell_btn = QPushButton("🔔")
@@ -393,10 +385,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "refresh_button"):
             self.refresh_button.click()
 
-    def _on_toolbar_theme_changed(self, index: int) -> None:
-        theme = self.tb_theme_combo.itemData(index)
-        if isinstance(theme, ThemeName):
-            self.apply_theme(theme)
+
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
@@ -1164,7 +1153,7 @@ class MainWindow(QMainWindow):
         title = QLabel("Choose your workspace atmosphere")
         title.setObjectName("sectionTitle")
         description = QLabel(
-            "Switch instantly between three complete TOKSO BOT themes. "
+            "Switch instantly between Light and Dark TOKSO BOT themes. "
             "Your selection is restored at the next launch."
         )
         description.setObjectName("mutedText")
@@ -1184,6 +1173,8 @@ class MainWindow(QMainWindow):
             self.theme_group.addButton(theme_card)
             self.theme_cards[theme] = theme_card
             theme_row.addWidget(theme_card)
+            if theme == ThemeName.MIDNIGHT_STEEL:
+                theme_card.hide()
         card_layout.addLayout(theme_row)
         outer.addWidget(card)
 
@@ -1216,14 +1207,19 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(build_stylesheet(theme))
         if hasattr(self, "theme_cards") and theme in self.theme_cards:
             self.theme_cards[theme].setChecked(True)
-        if hasattr(self, "tb_theme_combo"):
-            self.tb_theme_combo.blockSignals(True)
-            idx = self.tb_theme_combo.findData(theme)
-            if idx >= 0:
-                self.tb_theme_combo.setCurrentIndex(idx)
-            self.tb_theme_combo.blockSignals(False)
+        if hasattr(self, "tb_theme_btn"):
+            if theme == ThemeName.ADAPTIVE_FROST:
+                self.tb_theme_btn.setText("🌙")
+            else:
+                self.tb_theme_btn.setText("☀️")
         if persist:
             self._theme_store.save(theme)
+
+    def _toggle_theme(self) -> None:
+        if self.current_theme == ThemeName.ADAPTIVE_FROST:
+            self.apply_theme(ThemeName.OBSIDIAN_AURORA)
+        else:
+            self.apply_theme(ThemeName.ADAPTIVE_FROST)
 
     def _on_theme_selected(self, selected: object) -> None:
         if not isinstance(selected, ThemeName):

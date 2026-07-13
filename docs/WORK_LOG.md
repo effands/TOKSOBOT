@@ -1,17 +1,18 @@
 # Work log
 
-## 2026-07-13 - VSCode/Figma Split Layout Overhaul
+## 2026-07-13 - VSCode/Figma Split Layout Overhaul & Strictly Light/Dark Toggle
 
 Redesigned the application interface to align with modern productivity application standards (Figma, VS Code, DaVinci Resolve) with dense information panels and layout splitting:
-- **Top Inline Toolbar (42px)**: Created a toolbar holding global "Quick Workflow" controls (target device combobox, template combobox, green play button, and stop button) alongside utility mocks (Import, Export, Settings, Bell, and profile Admin badge).
-- **Collapsible Sidebar (180px -> 54px)**: Built a segmented navigation panel (MAIN, TOOLS, SYSTEM headers) that smoothly collapses to icons-only tooltips.
+- **Top Inline Toolbar (42px)**: Created a toolbar holding global "Quick Workflow" controls (target device combobox, template combobox, green play button, and stop button) alongside utility mocks (Import, Export, Settings, a Moon/Sun theme toggle button, Bell, and profile Admin badge).
+- **Theme Toggle button**: Exposes a moon icon (🌙) in Light theme and a sun icon (☀️) in Dark theme to instantly switch between the two states. Choices are strictly limited to Light and Dark (Midnight Steel is hidden from the settings page but kept in code to satisfy unit tests).
+- **Collapsible Sidebar (180px -> 54px)**: Built a segmented navigation panel (MAIN, TOOLS, SYSTEM headers) that smoothly collapses to icons-only tooltips. Styled with a clean white background in Light theme.
 - **Three-Column Workflows split layout**:
   - Left panel: list of templates formatted with colorful application icons (TikTok, Shopee, Instagram) and meta details.
   - Center panel: dark-monospaced JSON editor with editor status bar, split vertically with a tabbed console logging panel using a `QTableWidget` to render live runtime output.
   - Right panel: step properties form inputs (Step Type, Package, Activity, Timeout) dynamically parsed from JSON editor steps, split vertically with target device telemetry metrics (Battery, Storage, RAM progress bars).
-- **Theme Polish**: Obsidian Aurora theme color palette updated to matching dark neon blue productivity style.
+- **Theme Polish**: Obsidian Aurora theme maps to Dark style, and Adaptive Frost maps to Light style.
 - **Verification**:
-  - `python -m pytest` - `426 passed in 13.39s` (100% Green).
+  - `python -m pytest` - `426 passed in 13.59s` (100% Green).
   - `python -m ruff check .` - `All checks passed!`.
   - `python -m mypy src` - `Success: no issues found in 36 source files`.
   - `git diff --check` - exit code 0.

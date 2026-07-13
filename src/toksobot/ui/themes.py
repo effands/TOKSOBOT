@@ -82,25 +82,25 @@ THEMES: dict[ThemeName, ThemePalette] = {
     ),
     ThemeName.ADAPTIVE_FROST: ThemePalette(
         display_name="Adaptive Frost",
-        description="Light indigo glass",
-        background="#F0F2FA",
-        background_alt="#F8F9FD",
-        panel="rgba(255, 255, 255, 230)",
-        panel_elevated="rgba(255, 255, 255, 252)",
-        text="#12173A",
-        text_muted="#5A6380",
-        border="rgba(90, 80, 200, 40)",
-        border_strong="rgba(90, 80, 200, 100)",
-        accent="#5349E0",
-        accent_hover="#6A60EC",
-        accent_soft="rgba(83, 73, 224, 22)",
+        description="Light neon blue style",
+        background="#FFFFFF",
+        background_alt="#F8F9FA",
+        panel="#FFFFFF",
+        panel_elevated="#FFFFFF",
+        text="#111827",
+        text_muted="#6B7280",
+        border="#E5E7EB",
+        border_strong="#D1D5DB",
+        accent="#2B66FF",
+        accent_hover="#1D4ED8",
+        accent_soft="#EFF6FF",
         success="#0E8F6A",
-        success_soft="rgba(14, 143, 106, 18)",
+        success_soft="rgba(14, 143, 106, 0.12)",
         warning="#A86E10",
-        warning_soft="rgba(168, 110, 16, 20)",
+        warning_soft="rgba(168, 110, 16, 0.12)",
         danger="#C63353",
-        danger_soft="rgba(198, 51, 83, 18)",
-        shadow="rgba(30, 40, 90, 35)",
+        danger_soft="rgba(198, 51, 83, 0.12)",
+        shadow="rgba(0, 0, 0, 0.05)",
     ),
 }
 
@@ -109,53 +109,45 @@ def build_stylesheet(name: ThemeName) -> str:
     palette = THEMES[name]
     is_light = name == ThemeName.ADAPTIVE_FROST
 
-    # ALL sidebars are dark — premium apps (VS Code, Linear, Figma) all do this
     if name == ThemeName.OBSIDIAN_AURORA:
-        sidebar_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-            "stop:0 #100D28, stop:1 #080618)"
-        )
-        nav_active_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-            "stop:0 rgba(124,111,255,180), stop:1 rgba(155,111,224,120))"
-        )
-        nav_active_border = "#7C6FFF"
-        brand_accent_color = "#9B8FFF"
+        sidebar_bg = "#0B0E17"
+        sidebar_border = "rgba(255, 255, 255, 0.05)"
+        nav_text_muted = "#7D8AAB"
+        nav_hover_bg = "rgba(255, 255, 255, 0.06)"
+        nav_hover_text = "#EEF0FF"
+        nav_checked_bg = "rgba(43, 102, 255, 0.15)"
+        nav_checked_text = "#EEF0FF"
+        nav_active_border = "#2B66FF"
+        brand_accent_color = "#2B66FF"
+        sidebar_header_text = "#4A5568"
+        divider_color = "rgba(255, 255, 255, 0.08)"
     elif name == ThemeName.MIDNIGHT_STEEL:
-        sidebar_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-            "stop:0 #081A30, stop:1 #040E1C)"
-        )
-        nav_active_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-            "stop:0 rgba(30,144,255,180), stop:1 rgba(0,96,204,120))"
-        )
-        nav_active_border = "#29A8FF"
-        brand_accent_color = "#4AABFF"
+        sidebar_bg = "#050C14"
+        sidebar_border = "rgba(40, 140, 255, 0.15)"
+        nav_text_muted = "#6B8AA0"
+        nav_hover_bg = "rgba(255, 255, 255, 0.06)"
+        nav_hover_text = "#E8F4FF"
+        nav_checked_bg = "rgba(30, 144, 255, 0.15)"
+        nav_checked_text = "#E8F4FF"
+        nav_active_border = "#1E90FF"
+        brand_accent_color = "#1E90FF"
+        sidebar_header_text = "#4A5568"
+        divider_color = "rgba(255, 255, 255, 0.08)"
     else:
-        # Adaptive Frost: dark sidebar, light content — like VS Code
-        sidebar_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-            "stop:0 #1C1F38, stop:1 #13152A)"
-        )
-        nav_active_gradient = (
-            "qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-            "stop:0 rgba(100,96,240,200), stop:1 rgba(123,111,255,130))"
-        )
-        nav_active_border = "#6460F0"
-        brand_accent_color = "#8B88FF"
+        # Adaptive Frost (Light theme)
+        sidebar_bg = "#FFFFFF"
+        sidebar_border = "#E5E7EB"
+        nav_text_muted = "#5A6380"
+        nav_hover_bg = "#F3F4F6"
+        nav_hover_text = "#12173A"
+        nav_checked_bg = "#EFF6FF"
+        nav_checked_text = "#2B66FF"
+        nav_active_border = "#2B66FF"
+        brand_accent_color = "#2B66FF"
+        sidebar_header_text = "#9CA3AF"
+        divider_color = "#E5E7EB"
 
-    # Nav button text always light (sidebar is always dark)
-    nav_text_muted = "rgba(160, 165, 200, 0.60)"
-
-    # Workspace background
-    if is_light:
-        workspace_bg = (
-            "qlineargradient(x1:0, y1:0, x2:1, y2:1,"
-            "stop:0 #F5F7FF, stop:0.5 #EEF0FA, stop:1 #F0F2FD)"
-        )
-    else:
-        workspace_bg = palette.background_alt
+    workspace_bg = "#F3F4F6" if is_light else palette.background_alt
 
     return f"""
     * {{
@@ -178,10 +170,10 @@ def build_stylesheet(name: ThemeName) -> str:
         background-color: {palette.background_alt};
     }}
 
-    /* ═══ PREMIUM SIDEBAR — always dark ═══ */
+    /* ═══ PREMIUM SIDEBAR ═══ */
     QWidget#sidebar {{
-        background: {sidebar_gradient};
-        border-right: 1px solid rgba(255,255,255,8);
+        background: {sidebar_bg};
+        border-right: 1px solid {sidebar_border};
     }}
     QLabel#brandMark {{
         background-color: transparent;
@@ -190,7 +182,7 @@ def build_stylesheet(name: ThemeName) -> str:
         font-size: 14pt;
         font-weight: 800;
         letter-spacing: 0.8px;
-        color: rgba(230, 232, 255, 0.95);
+        color: {palette.text};
     }}
     QLabel#brandCaption {{
         color: {brand_accent_color};
@@ -201,31 +193,34 @@ def build_stylesheet(name: ThemeName) -> str:
     QFrame#sidebarDivider {{
         max-height: 1px;
         border: none;
-        background-color: rgba(255,255,255,12);
+        background-color: {divider_color};
+    }}
+    QLabel#sidebarHeaderLabel {{
+        color: {sidebar_header_text};
     }}
     QLabel#statusBadge {{
-        background-color: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        background-color: {nav_hover_bg};
+        border: 1px solid {sidebar_border};
         border-radius: 12px;
         padding: 5px 10px;
         font-size: 8pt;
         font-weight: 600;
-        color: rgba(230, 235, 255, 0.70);
+        color: {palette.text_muted};
     }}
     QLabel#statusBadge[tone="success"] {{
-        color: #3DCCAA;
-        border-color: rgba(61, 204, 170, 0.22);
-        background-color: rgba(61, 204, 170, 0.06);
+        color: {palette.success};
+        border-color: {palette.success_soft};
+        background-color: {palette.success_soft};
     }}
     QLabel#statusBadge[tone="warning"] {{
-        color: #F0A83C;
-        border-color: rgba(240, 168, 60, 0.22);
-        background-color: rgba(240, 168, 60, 0.06);
+        color: {palette.warning};
+        border-color: {palette.warning_soft};
+        background-color: {palette.warning_soft};
     }}
     QLabel#statusBadge[tone="error"] {{
-        color: #FF5675;
-        border-color: rgba(255, 86, 117, 0.22);
-        background-color: rgba(255, 86, 117, 0.06);
+        color: {palette.danger};
+        border-color: {palette.danger_soft};
+        background-color: {palette.danger_soft};
     }}
 
     /* ═══ NAV BUTTONS — modern indicator style ═══ */
@@ -244,12 +239,12 @@ def build_stylesheet(name: ThemeName) -> str:
         letter-spacing: 0.1px;
     }}
     QPushButton#navButton:hover {{
-        color: white;
-        background-color: rgba(255, 255, 255, 0.06);
+        color: {nav_hover_text};
+        background-color: {nav_hover_bg};
     }}
     QPushButton#navButton:checked {{
-        color: white;
-        background: rgba(255, 255, 255, 0.08);
+        color: {nav_checked_text};
+        background: {nav_checked_bg};
         font-weight: 600;
         border-left: 3px solid {nav_active_border};
         padding-left: 11px;
@@ -369,7 +364,7 @@ def build_stylesheet(name: ThemeName) -> str:
 
     /* ═══ FOCUS CONTROLLER TOP BAR ═══ */
     QFrame#focusTopBar {{
-        background: {nav_active_gradient};
+        background: {palette.panel_elevated};
         border: none;
         border-top-left-radius: 16px;
         border-top-right-radius: 16px;
@@ -469,7 +464,7 @@ def build_stylesheet(name: ThemeName) -> str:
     QPushButton:focus {{ border: 1px solid {palette.accent}; }}
     QPushButton:disabled {{ color: {palette.text_muted}; border-color: {palette.border}; }}
     QPushButton#primaryButton {{
-        background: {nav_active_gradient};
+        background: {palette.accent};
         color: white;
         border: none;
         font-weight: 700;

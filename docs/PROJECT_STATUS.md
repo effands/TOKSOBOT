@@ -6,12 +6,13 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 
 Redesigned the application UI to match the professional productivity-oriented IDE interface:
 - **Top Inline Toolbar (42px)**: Custom toolbar featuring sidebar toggle (☰), logo, "Quick Workflow" controls (target device dropdown, target template dropdown, green play button, stop button), and mock toolbar utilities (Import, Export, Settings, Bell, profile avatar).
-- **Collapsible Sidebar (180px -> 54px)**: Categorized under MAIN, TOOLS, and SYSTEM headers. Collapses down to icons-only with dynamic item tooltips and hidden labels/badges.
+- **Theme Toggle button**: A clean moon/sun icon button (🌙/☀️) in the top-right toolbar that toggles strictly between the Light and Dark themes.
+- **Collapsible Sidebar (180px -> 54px)**: Categorized under MAIN, TOOLS, and SYSTEM headers. Collapses down to icons-only with dynamic item tooltips and hidden labels/badges. In the Light theme, the sidebar is styled with a clean white background and grey border/text.
 - **Three-Column Workflows split layout**:
   - **Left Panel (Workflows List)**: Visual template items containing distinct colored app icons (TikTok music, Shopee shopping bag, Instagram camera), formatted names, dates, and quick actions.
   - **Center Panel (JSON Editor & Tabbed Logs)**: Dark-themed monospaced JSON editor with a custom footer status bar, vertically split with a bottom console panel containing headers (LOGS, CONSOLE, VALIDATION) and a live `QTableWidget` logging table.
   - **Right Panel (Step Properties & Device Info)**: A top Step Properties panel that dynamically parses step variables (step type, package name, activity, timeout) from the JSON text, and a bottom Device Info panel displaying target phone metadata (brand model name, IP address) and custom-styled telemetry progress bars (Battery, Storage, RAM).
-- **Theme Polish**: Obsidian Aurora has been color-mapped to match the mockup's high-end dark neon blue styling.
+- **Theme Polish**: Obsidian Aurora maps to the high-end Dark theme, and Adaptive Frost maps to the high-end Light theme. Midnight Steel remains hidden in settings to keep choices strictly between Light and Dark.
 - **Verification**: All 426 test cases are 100% GREEN (passed) with zero warnings or linter violations.
 
 
