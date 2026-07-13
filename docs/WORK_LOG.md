@@ -9,13 +9,16 @@ worktree's `src` onto `PYTHONPATH` and used offscreen Qt. The full suite passed 
 
 The native Windows acceptance then used the worktree build and the currently authorized connected
 device in presentation-only mode. Aggregate state was one connected device, one ready device, one
-compact card, and one live internal floating panel after a single card click. Opposite-edge drags
-clamped inside the Dashboard workspace. A resize from 1282x831 to 2752x1104 reclamped the panel with
-its header and Android-navigation controls exposed. Close returned the grid with no panel; reopen
-created one panel. Seven rapid sidebar switches with the panel open and six with it closed both
-settled on Dashboard with exactly one TOKSO BOT top-level window. The open case retained one panel;
-the closed case retained no panel and one compact card. Application close left zero TOKSO BOT
-windows.
+compact card, and one live internal floating panel after a single card click. A fresh follow-up
+dragged beyond all four workspace corners in order: top-left, top-right, bottom-right, and
+bottom-left. Each release preserved the complete panel inside the workspace, including its outer
+border, drag header, content surface, and bottom navigation row. At 1282x831 the panel fills the
+available wall height, so top and bottom releases correctly reclamped to the same contained vertical
+span. A resize from 1282x831 to 2752x1104 reclamped the panel with its header and Android-navigation
+controls exposed. Close returned the grid with no panel; reopen created one panel. Seven rapid
+sidebar switches with the panel open and six with it closed both settled on Dashboard with exactly
+one TOKSO BOT top-level window. The open case retained one panel; the closed case retained no panel
+and one compact card. Both native acceptance runs ended with zero TOKSO BOT windows.
 
 No device-control input, reconnect request, or screenshot request was sent. No device identity,
 model, screenshot, or screen content was retained in the repository or documentation. The guarded
@@ -25,7 +28,7 @@ embedded scrcpy backend. Roadmap automation and publishing behavior remains unim
 Fresh post-documentation verification:
 
 - `$env:PYTHONPATH='<worktree>\\src'; $env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` -
-  `410 passed`.
+  `410 passed in 10.36s`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 34 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).

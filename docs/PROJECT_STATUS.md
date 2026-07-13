@@ -8,9 +8,13 @@ The completed compact floating phone control passed a native Windows, aggregate-
 smoke against the currently authorized connected device and the build from this worktree. The
 composed Dashboard reported one connected device, one ready device, and one compact screen card.
 One card click opened exactly one internal floating panel; no second TOKSO BOT top-level window was
-created. The panel was dragged to opposite workspace edges and clamped inside both bounds. Resizing
-the application from 1282x831 to 2752x1104 reclamped the panel while its close, reconnect,
-screenshot, Back, Home, and Recent controls remained exposed and usable.
+created. A fresh follow-up dragged the panel beyond the top-left, top-right, bottom-right, and
+bottom-left workspace corners. Every release clamped the complete panel inside the workspace: its
+outer border, drag header, content surface, and bottom navigation row remained visible and
+contained. At the 1282x831 window size the panel fills the available wall height, so top-edge and
+bottom-edge releases correctly resolve to the same bounded vertical span instead of allowing either
+edge outside. Resizing the application from 1282x831 to 2752x1104 reclamped the panel while its
+close, reconnect, screenshot, Back, Home, and Recent controls remained exposed and usable.
 
 Closing the panel removed the overlay and returned the Dashboard grid; reopening the card restored
 one panel. Seven rapid Dashboard/Devices/Workflows switches with the panel open and six with it
