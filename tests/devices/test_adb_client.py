@@ -21,6 +21,18 @@ class FakeRunner:
         return CompletedProcess(command, self.returncode, self.stdout, self.stderr)
 
 
+class FakeBinaryRunner:
+    def __init__(self, stdout: bytes) -> None:
+        self.stdout = stdout
+        self.calls: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(self, command: Sequence[str], **kwargs: object) -> CompletedProcess[bytes]:
+        self.calls.append(list(command))
+        self.kwargs.append(kwargs)
+        return CompletedProcess(command, 0, self.stdout, b"")
+
+
 def test_list_devices_runs_long_listing_and_parses_empty_output() -> None:
     runner = FakeRunner(stdout="List of devices attached\n")
 
@@ -30,6 +42,19 @@ def test_list_devices_runs_long_listing_and_parses_empty_output() -> None:
     assert runner.calls == [["adb", "devices", "-l"]]
     assert runner.kwargs[0]["timeout"] == 10
     assert runner.kwargs[0]["creationflags"] == getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def test_run_device_bytes_uses_guarded_binary_mode() -> None:
+    runner = FakeBinaryRunner(b"png-bytes")
+
+    output = AdbClient(runner=runner).run_device_bytes(
+        "SAFE-DEVICE", ["exec-out", "screencap", "-p"], timeout=5
+    )
+
+    assert output == b"png-bytes"
+    assert runner.calls == [["adb", "-s", "SAFE-DEVICE", "exec-out", "screencap", "-p"]]
+    assert runner.kwargs[0]["text"] is False
+    assert runner.kwargs[0]["timeout"] == 5
 
 
 def test_connect_runs_adb_connect_for_valid_ipv4_endpoint() -> None:
