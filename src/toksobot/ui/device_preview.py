@@ -26,7 +26,7 @@ class ScreenSurface(QWidget):
     command_requested = Signal(object)
     focus_requested = Signal()
 
-    def __init__(self) -> None:
+    def __init__(self, *, interactive: bool = True) -> None:
         super().__init__()
         self.setObjectName("screenSurface")
         self.setMinimumSize(108, 192)
@@ -35,6 +35,7 @@ class ScreenSurface(QWidget):
         self._pixmap = QPixmap()
         self._screen_size: ScreenSize | None = None
         self._pointer_active = False
+        self._interactive = interactive
 
     @property
     def content_aspect_ratio(self) -> float | None:
@@ -70,6 +71,9 @@ class ScreenSurface(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() is not Qt.MouseButton.LeftButton:
             return
+        if not self._interactive:
+            event.accept()
+            return
         point = self._normalized(event)
         if point is None:
             return
@@ -77,6 +81,8 @@ class ScreenSurface(QWidget):
         self.command_requested.emit(PointerCommand(PointerAction.DOWN, *point))
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if not self._interactive:
+            return
         if not self._pointer_active:
             return
         point = self._normalized(event)
@@ -84,6 +90,11 @@ class ScreenSurface(QWidget):
             self.command_requested.emit(PointerCommand(PointerAction.MOVE, *point))
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if not self._interactive:
+            if event.button() is Qt.MouseButton.LeftButton:
+                self.focus_requested.emit()
+                event.accept()
+            return
         if event.button() is not Qt.MouseButton.LeftButton or not self._pointer_active:
             return
         self._pointer_active = False
@@ -94,6 +105,7 @@ class ScreenSurface(QWidget):
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
             self.focus_requested.emit()
+            event.accept()
 
     def _normalized(self, event: QMouseEvent) -> tuple[float, float] | None:
         if self._screen_size is None or self.width() <= 0 or self.height() <= 0:
@@ -114,63 +126,70 @@ class DevicePreviewCard(QFrame):
         mode: StreamMode = StreamMode.ADB_FALLBACK,
     ) -> None:
         super().__init__()
+        del mode
         self.setObjectName("devicePreviewCard")
         self.setProperty("selected", False)
-        self.setMinimumSize(190, 340)
-        self.setMaximumSize(220, 430)
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        self.setAccessibleName(alias)
+        self.setMinimumSize(110, 210)
+        self.setMaximumSize(125, 250)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(0)
 
-        header = QHBoxLayout()
-        self.alias_label = QLabel(alias)
-        self.alias_label.setObjectName("deviceAlias")
-        self.alias_label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        header.addWidget(self.alias_label, 1)
-        self.mode_badge = QLabel()
-        self.mode_badge.setObjectName("screenModeBadge")
-        header.addWidget(self.mode_badge)
-        layout.addLayout(header)
+        self.screen_surface = ScreenSurface(interactive=False)
+        self.screen_surface.setMinimumSize(106, 206)
+        layout.addWidget(self.screen_surface)
 
-        self.screen_surface = ScreenSurface()
-        layout.addWidget(self.screen_surface, 1)
+        self.number_badge = QLabel(alias.rsplit(" ", 1)[-1], self)
+        self.number_badge.setObjectName("deviceNumberBadge")
+        self.number_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.number_badge.adjustSize()
+        self.number_badge.move(5, 5)
+        self.number_badge.raise_()
 
-        footer = QHBoxLayout()
+        # Compatibility-only state retained until ControlWall integration moves group
+        # selection and operational telemetry out of the compact thumbnail.
+        self.alias_label = QLabel(alias, self)
+        self.alias_label.hide()
         self.group_checkbox = QCheckBox("Group")
-        self.status_label = QLabel("Connecting")
-        self.status_label.setObjectName("previewStatus")
-        self.fps_label = QLabel("— FPS")
-        self.fps_label.setObjectName("previewMeta")
-        footer.addWidget(self.group_checkbox)
-        footer.addStretch()
-        footer.addWidget(self.status_label)
-        footer.addWidget(self.fps_label)
-        layout.addLayout(footer)
+        self.group_checkbox.setParent(self)
+        self.group_checkbox.hide()
 
         self.screen_surface.command_requested.connect(self.command_requested)
         self.screen_surface.focus_requested.connect(self.focus_requested)
-        self.set_mode(mode)
 
     def set_frame(self, png_bytes: bytes) -> bool:
         return self.screen_surface.set_frame(png_bytes)
 
     def set_mode(self, mode: StreamMode) -> None:
-        self.mode_badge.setText(
-            "PRIMARY" if mode is StreamMode.PRIMARY else "ADB FALLBACK"
-        )
-        self.mode_badge.setProperty("mode", mode.value)
-        self.mode_badge.style().unpolish(self.mode_badge)
-        self.mode_badge.style().polish(self.mode_badge)
+        del mode
 
     def set_status(self, text: str, *, error: bool = False) -> None:
-        self.status_label.setText(text)
-        self.status_label.setProperty("error", error)
-        self.status_label.style().unpolish(self.status_label)
-        self.status_label.style().polish(self.status_label)
+        del text, error
 
     def set_fps(self, frames_per_second: float) -> None:
-        self.fps_label.setText(f"{frames_per_second:.1f} FPS")
+        del frames_per_second
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() is Qt.MouseButton.LeftButton:
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() is Qt.MouseButton.LeftButton:
+            self.focus_requested.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if event.button() is Qt.MouseButton.LeftButton:
+            self.focus_requested.emit()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
 
 class FocusController(QFrame):

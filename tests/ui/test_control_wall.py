@@ -98,9 +98,20 @@ def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
 
     card = wall.card_for("SAFE-1")
 
-    assert card.maximumWidth() == 220
+    assert card.maximumWidth() == 125
     assert wall.grid.alignment() & Qt.AlignmentFlag.AlignLeft
     assert wall.grid.alignment() & Qt.AlignmentFlag.AlignTop
+
+
+def test_compact_badge_style_uses_each_theme_palette() -> None:
+    for theme in ThemeName:
+        stylesheet = build_stylesheet(theme)
+        palette = THEMES[theme]
+
+        assert "QLabel#deviceNumberBadge" in stylesheet
+        assert f"color: {palette.accent};" in stylesheet
+        assert f"background-color: {palette.accent_soft};" in stylesheet
+        assert f"border: 1px solid {palette.border_strong};" in stylesheet
 
 
 def test_wall_blank_canvas_uses_each_theme_background(qtbot: QtBot) -> None:

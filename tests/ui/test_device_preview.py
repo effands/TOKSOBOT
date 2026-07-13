@@ -1,11 +1,10 @@
-import pytest
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMargins, QPoint, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from toksobot.screens.models import PointerAction, StreamMode
+from toksobot.screens.models import StreamMode
 from toksobot.ui.device_preview import DevicePreviewCard, FocusController
 
 
@@ -19,24 +18,42 @@ def fake_png(width: int = 108, height: int = 192) -> bytes:
     return bytes(output)
 
 
-def test_card_preserves_frame_aspect_ratio_and_truthful_mode(qtbot: QtBot) -> None:
+def test_compact_card_shows_only_numeric_alias_and_screen(qtbot: QtBot) -> None:
     card = DevicePreviewCard("Phone 01", StreamMode.ADB_FALLBACK)
+    qtbot.addWidget(card)
+    card.show()
+    QApplication.processEvents()
+
+    assert card.number_badge.text() == "01"
+    assert card.number_badge.isVisibleTo(card)
+    assert card.screen_surface.isVisibleTo(card)
+    assert not hasattr(card, "mode_badge")
+    assert not hasattr(card, "status_label")
+    assert not hasattr(card, "fps_label")
+    assert not card.group_checkbox.isVisibleTo(card)
+    assert not card.alias_label.isVisibleTo(card)
+
+
+def test_compact_card_uses_dense_screen_first_bounds(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    layout = card.layout()
+
+    assert 110 <= card.minimumWidth() <= 125
+    assert card.maximumWidth() == 125
+    assert layout is not None
+    assert layout.contentsMargins().left() <= 3
+    assert layout.contentsMargins().top() <= 3
+    assert card.accessibleName() == "Phone 01"
+
+
+def test_compact_card_preserves_frame_aspect_ratio(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
     qtbot.addWidget(card)
 
     card.set_frame(fake_png())
 
     assert card.screen_surface.content_aspect_ratio == 108 / 192
-    assert card.mode_badge.text() == "ADB FALLBACK"
-
-
-def test_preview_card_has_bounded_phone_farm_size(qtbot: QtBot) -> None:
-    card = DevicePreviewCard("Phone 01")
-    qtbot.addWidget(card)
-
-    assert 180 <= card.minimumWidth() <= card.maximumWidth() <= 220
-    assert card.maximumWidth() == 220
-    assert card.minimumHeight() == 340
-    assert card.maximumHeight() == 430
 
 
 def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) -> None:
@@ -58,41 +75,12 @@ def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) ->
     )
 
 
-def test_double_click_requests_focus(qtbot: QtBot) -> None:
+def test_one_click_anywhere_requests_focus_without_android_command(qtbot: QtBot) -> None:
     card = DevicePreviewCard("Phone 01")
     qtbot.addWidget(card)
-    card.resize(260, 520)
     card.show()
-
-    with qtbot.waitSignal(card.focus_requested, timeout=1000):
-        qtbot.mouseDClick(
-            card.screen_surface,
-            Qt.MouseButton.LeftButton,
-            pos=card.screen_surface.rect().center(),
-        )
-
-
-def test_letterbox_click_emits_no_command(qtbot: QtBot) -> None:
-    card = DevicePreviewCard("Phone 01")
-    qtbot.addWidget(card)
-    card.screen_surface.resize(300, 300)
     card.set_frame(fake_png())
-    commands = QSignalSpy(card.command_requested)
-
-    qtbot.mouseClick(
-        card.screen_surface,
-        Qt.MouseButton.LeftButton,
-        pos=QPoint(5, 150),
-    )
-
-    assert commands.count() == 0
-
-
-def test_content_click_emits_normalized_down_and_up(qtbot: QtBot) -> None:
-    card = DevicePreviewCard("Phone 01")
-    qtbot.addWidget(card)
-    card.screen_surface.resize(300, 300)
-    card.set_frame(fake_png())
+    focus = QSignalSpy(card.focus_requested)
     commands = QSignalSpy(card.command_requested)
 
     qtbot.mouseClick(
@@ -101,15 +89,52 @@ def test_content_click_emits_normalized_down_and_up(qtbot: QtBot) -> None:
         pos=card.screen_surface.rect().center(),
     )
 
-    assert commands.count() == 2
-    down = commands.at(0)[0]
-    up = commands.at(1)[0]
-    assert down.action is PointerAction.DOWN
-    assert up.action is PointerAction.UP
-    assert down.x == pytest.approx(0.5, abs=0.01)
-    assert down.y == pytest.approx(0.5, abs=0.01)
-    assert up.x == pytest.approx(0.5, abs=0.01)
-    assert up.y == pytest.approx(0.5, abs=0.01)
+    assert focus.count() == 1
+    assert commands.count() == 0
+
+
+def test_double_click_does_not_duplicate_focus_request(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    card.show()
+    focus = QSignalSpy(card.focus_requested)
+
+    qtbot.mouseDClick(
+        card.screen_surface,
+        Qt.MouseButton.LeftButton,
+        pos=card.screen_surface.rect().center(),
+    )
+
+    assert focus.count() == 1
+
+
+def test_click_on_compact_card_frame_requests_focus_once(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    card.show()
+    focus = QSignalSpy(card.focus_requested)
+
+    qtbot.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(0, 0))
+
+    assert focus.count() == 1
+
+
+def test_letterbox_click_requests_focus_and_emits_no_command(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    card.screen_surface.resize(300, 300)
+    card.set_frame(fake_png())
+    focus = QSignalSpy(card.focus_requested)
+    commands = QSignalSpy(card.command_requested)
+
+    qtbot.mouseClick(
+        card.screen_surface,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(5, 150),
+    )
+
+    assert focus.count() == 1
+    assert commands.count() == 0
 
 
 def test_focus_controller_exposes_android_navigation(qtbot: QtBot) -> None:

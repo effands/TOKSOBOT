@@ -228,8 +228,21 @@ def build_stylesheet(name: ThemeName) -> str:
         border: 1px solid {palette.border};
         border-radius: 16px;
     }}
+    QFrame#devicePreviewCard {{
+        border-radius: 8px;
+        padding: 0;
+    }}
     QFrame#devicePreviewCard:hover {{ border-color: {palette.border_strong}; }}
     QFrame#devicePreviewCard[selected="true"] {{ border: 2px solid {palette.accent}; }}
+    QLabel#deviceNumberBadge {{
+        padding: 2px 5px;
+        border: 1px solid {palette.border_strong};
+        border-radius: 6px;
+        color: {palette.accent};
+        background-color: {palette.accent_soft};
+        font-size: 8pt;
+        font-weight: 750;
+    }}
     QWidget#screenSurface {{
         background-color: #020309;
         border: 1px solid {palette.border_strong};
