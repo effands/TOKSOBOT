@@ -146,6 +146,22 @@ Expected: collection fails with `ModuleNotFoundError: No module named 'toksobot.
 
 - [ ] **Step 3: Implement the immutable model layer**
 
+The model boundary is responsible for durable value integrity, not graph semantics. It must:
+
+- recursively copy JSON lists/tuples to tuples and JSON mappings to read-only mappings through a
+  public `freeze_json()` helper; reject unsupported values and non-string JSON object keys;
+- deep-freeze action input values, condition expected values, and workflow metadata values;
+- require exact, non-boolean positive integers for attempts, iterations, template versions, and the
+  independent `schema_version` (default `1`);
+- require finite, non-boolean real values for delay, backoff, and timeout before applying bounds;
+- runtime-check the four condition operators and require nonblank identifiers, names, action types,
+  routes, paths, item names, and top-level mapping keys;
+- reserve every user input or metadata key beginning with `_engine` for engine-owned state (values
+  may still contain engine references used by later internal features);
+- defensively proxy the node mapping without performing Task 3 graph/key-to-node validation; and
+- make mapping-backed `ActionNode` and `WorkflowDefinition` explicitly unhashable while preserving
+  frozen dataclass equality.
+
 ```python
 # src/toksobot/workflows/__init__.py
 """Framework-independent durable workflow engine."""
@@ -153,12 +169,22 @@ Expected: collection fails with `ModuleNotFoundError: No module named 'toksobot.
 
 ```python
 # src/toksobot/workflows/models.py
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Literal, Mapping, TypeAlias
+from typing import Literal
 
-JsonValue: TypeAlias = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
+type JsonScalar = None | bool | int | float | str
+type JsonValue = JsonScalar | list[JsonValue] | tuple[JsonValue, ...] | Mapping[str, JsonValue]
+type FrozenJsonValue = JsonScalar | tuple[FrozenJsonValue, ...] | Mapping[str, FrozenJsonValue]
+
+
+def freeze_json(value: object) -> FrozenJsonValue:
+    """Recursively copy supported JSON values into their immutable representation."""
+    # Validate scalars, reject non-finite floats, convert sequences to tuples, and recursively
+    # copy string-keyed mappings into MappingProxyType. See the checked-in implementation/tests.
+    ...
 
 
 class RunStatus(StrEnum):
@@ -178,12 +204,8 @@ class RetryPolicy:
     backoff_multiplier: float = 1.0
 
     def __post_init__(self) -> None:
-        if self.max_attempts < 1:
-            raise ValueError("max_attempts must be at least 1")
-        if self.delay_seconds < 0:
-            raise ValueError("delay_seconds must not be negative")
-        if self.backoff_multiplier < 1:
-            raise ValueError("backoff_multiplier must be at least 1")
+        # Require an exact positive int plus finite, non-boolean bounded real values.
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +213,10 @@ class Condition:
     path: str
     operator: Literal["equals", "not_equals", "exists", "not_exists"]
     expected: JsonValue = None
+
+    def __post_init__(self) -> None:
+        # Validate the path/operator at runtime and deep-freeze expected.
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,9 +229,9 @@ class ActionNode:
     timeout_seconds: float = 30.0
 
     def __post_init__(self) -> None:
-        if self.timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be positive")
-        object.__setattr__(self, "inputs", MappingProxyType(dict(self.inputs)))
+        # Validate lexical fields and finite positive timeout; reject blank/reserved keys and
+        # deep-freeze every input value. The mapping-backed node is explicitly unhashable.
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,7 +261,7 @@ class EndNode:
     id: str
 
 
-WorkflowNode: TypeAlias = ActionNode | ConditionNode | LoopNode | EndNode
+type WorkflowNode = ActionNode | ConditionNode | LoopNode | EndNode
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,12 +272,13 @@ class WorkflowDefinition:
     entry_node: str
     nodes: Mapping[str, WorkflowNode]
     metadata: Mapping[str, JsonValue] = field(default_factory=dict)
+    schema_version: int = 1
 
     def __post_init__(self) -> None:
-        if self.version < 1:
-            raise ValueError("version must be at least 1")
-        object.__setattr__(self, "nodes", MappingProxyType(dict(self.nodes)))
-        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
+        # Validate lexical fields, exact positive version/schema_version, and nonblank node keys;
+        # proxy nodes, reject blank/reserved metadata keys, and deep-freeze metadata values.
+        # The mapping-backed definition is explicitly unhashable.
+        ...
 ```
 
 - [ ] **Step 4: Run model tests and quality gates**
@@ -923,6 +950,11 @@ git commit -m "feat: add resumable workflow control flow"
 - Modify: `docs/WORK_LOG.md`
 - Modify: `CHANGELOG.md`
 - Create: `tests/workflows/test_milestone_acceptance.py`
+
+Task 8 documentation must describe the workflow-definition `schema_version` separately from the
+editable template `version`, the recursively immutable JSON representation, and the reserved
+`_engine` user-key namespace. It must not claim graph validation, persistence, or execution merely
+because these Task 2 model invariants exist.
 
 - [ ] **Step 1: Write a failing end-to-end acceptance test**
 

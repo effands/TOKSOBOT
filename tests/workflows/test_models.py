@@ -12,6 +12,7 @@ from toksobot.workflows.models import (
     RetryPolicy,
     RunStatus,
     WorkflowDefinition,
+    freeze_json,
 )
 
 
@@ -150,3 +151,227 @@ def test_loop_node_rejects_non_positive_iteration_limit(max_iterations: int) -> 
             next_node="finish",
             max_iterations=max_iterations,
         )
+
+
+def test_json_values_are_recursively_copied_and_frozen() -> None:
+    nested_list = [{"enabled": True}]
+    inputs = {"payload": nested_list}
+    metadata = {"labels": ["first"]}
+    expected = {"items": [1, 2]}
+
+    action = ActionNode(id="make", action_type="test.echo", next_node="finish", inputs=inputs)
+    condition = Condition(path="result", operator="equals", expected=expected)
+    workflow = WorkflowDefinition(
+        workflow_id="wf-1",
+        name="Example",
+        version=1,
+        entry_node="finish",
+        nodes={"finish": EndNode(id="finish")},
+        metadata=metadata,
+    )
+    nested_list[0]["enabled"] = False
+    metadata["labels"].append("changed")
+    expected["items"].append(3)
+
+    payload = action.inputs["payload"]
+    assert isinstance(payload, tuple)
+    assert payload[0]["enabled"] is True  # type: ignore[index]
+    assert workflow.metadata["labels"] == ("first",)
+    assert condition.expected["items"] == (1, 2)  # type: ignore[index]
+    with pytest.raises(TypeError):
+        payload[0]["enabled"] = False  # type: ignore[index]
+    with pytest.raises(TypeError):
+        condition.expected["items"][0] = 9  # type: ignore[index]
+
+
+@pytest.mark.parametrize("value", [{1: "bad"}, {"value": object()}, object()])
+def test_freeze_json_rejects_non_json_values(value: object) -> None:
+    with pytest.raises((TypeError, ValueError)):
+        freeze_json(value)
+
+
+@pytest.mark.parametrize("value", [True, 1.0, 2.5])
+def test_integer_fields_require_exact_integers(value: object) -> None:
+    with pytest.raises(TypeError):
+        RetryPolicy(max_attempts=value)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        LoopNode(
+            id="loop",
+            items_path="items",
+            item_name="item",
+            body_node="body",
+            next_node="finish",
+            max_iterations=value,  # type: ignore[arg-type]
+        )
+    with pytest.raises(TypeError):
+        WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=value,  # type: ignore[arg-type]
+            entry_node="finish",
+            nodes={"finish": EndNode(id="finish")},
+        )
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), float("inf"), float("-inf"), "1"])
+def test_real_fields_require_finite_non_boolean_numbers(value: object) -> None:
+    for field_name in ("delay_seconds", "backoff_multiplier"):
+        with pytest.raises((TypeError, ValueError), match=field_name):
+            RetryPolicy(**{field_name: value})  # type: ignore[arg-type]
+    with pytest.raises((TypeError, ValueError), match="timeout_seconds"):
+        ActionNode(
+            id="make",
+            action_type="test.echo",
+            next_node="finish",
+            timeout_seconds=value,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize("schema_version", [True, 0, -1, 1.0])
+def test_schema_version_requires_a_positive_exact_integer(schema_version: object) -> None:
+    with pytest.raises((TypeError, ValueError), match="schema_version"):
+        WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            schema_version=schema_version,  # type: ignore[arg-type]
+            entry_node="finish",
+            nodes={"finish": EndNode(id="finish")},
+        )
+
+
+def test_schema_version_is_distinct_from_template_version() -> None:
+    workflow = WorkflowDefinition(
+        workflow_id="wf",
+        name="Example",
+        version=7,
+        schema_version=2,
+        entry_node="finish",
+        nodes={"finish": EndNode(id="finish")},
+    )
+    assert workflow.version == 7
+    assert workflow.schema_version == 2
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EndNode(id=" "),
+        lambda: ActionNode(id="a", action_type=" ", next_node="finish"),
+        lambda: ActionNode(id="a", action_type="test.echo", next_node=" "),
+        lambda: Condition(path=" ", operator="equals"),
+        lambda: ConditionNode(
+            id="c", condition=Condition(path="x", operator="exists"), when_true=" ", when_false="f"
+        ),
+        lambda: ConditionNode(
+            id="c", condition=Condition(path="x", operator="exists"), when_true="t", when_false=" "
+        ),
+        lambda: LoopNode(
+            id="l", items_path=" ", item_name="item", body_node="body", next_node="finish"
+        ),
+        lambda: LoopNode(
+            id="l", items_path="items", item_name=" ", body_node="body", next_node="finish"
+        ),
+        lambda: LoopNode(
+            id="l", items_path="items", item_name="item", body_node=" ", next_node="finish"
+        ),
+        lambda: WorkflowDefinition(
+            workflow_id=" ",
+            name="Example",
+            version=1,
+            entry_node="finish",
+            nodes={"finish": EndNode("finish")},
+        ),
+        lambda: WorkflowDefinition(
+            workflow_id="wf",
+            name=" ",
+            version=1,
+            entry_node="finish",
+            nodes={"finish": EndNode("finish")},
+        ),
+        lambda: WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            entry_node=" ",
+            nodes={"finish": EndNode("finish")},
+        ),
+    ],
+)
+def test_lexical_fields_reject_blank_values(factory: object) -> None:
+    with pytest.raises(ValueError):
+        factory()  # type: ignore[operator]
+
+
+def test_condition_rejects_unknown_operator_at_runtime() -> None:
+    with pytest.raises(ValueError, match="operator"):
+        Condition(path="result", operator="contains")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: ActionNode(
+            id="a", action_type="test.echo", next_node="finish", inputs={"": 1}
+        ),
+        lambda: WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            entry_node="finish",
+            nodes={"finish": EndNode("finish")},
+            metadata={" ": 1},
+        ),
+        lambda: WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            entry_node="finish",
+            nodes={"": EndNode("finish")},
+        ),
+    ],
+)
+def test_mapping_keys_must_be_nonempty_strings(factory: object) -> None:
+    with pytest.raises((TypeError, ValueError)):
+        factory()  # type: ignore[operator]
+
+
+def test_nodes_mapping_rejects_non_node_values() -> None:
+    with pytest.raises(TypeError, match="nodes values"):
+        WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            entry_node="finish",
+            nodes={"finish": object()},  # type: ignore[dict-item]
+        )
+
+
+@pytest.mark.parametrize("key", ["_engine", "_engine_state", "_engine.value"])
+def test_user_mappings_reject_reserved_engine_keys(key: str) -> None:
+    with pytest.raises(ValueError, match="_engine"):
+        ActionNode(id="a", action_type="test.echo", next_node="finish", inputs={key: 1})
+    with pytest.raises(ValueError, match="_engine"):
+        WorkflowDefinition(
+            workflow_id="wf",
+            name="Example",
+            version=1,
+            entry_node="finish",
+            nodes={"finish": EndNode("finish")},
+            metadata={key: 1},
+        )
+
+
+def test_mapping_backed_domain_objects_are_explicitly_unhashable() -> None:
+    action = ActionNode(id="a", action_type="test.echo", next_node="finish")
+    workflow = WorkflowDefinition(
+        workflow_id="wf",
+        name="Example",
+        version=1,
+        entry_node="finish",
+        nodes={"finish": EndNode("finish")},
+    )
+    with pytest.raises(TypeError):
+        hash(action)
+    with pytest.raises(TypeError):
+        hash(workflow)

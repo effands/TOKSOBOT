@@ -89,3 +89,29 @@ changing production behavior. Fresh final verification was:
 
 No validation, persistence, checkpoint state, action execution, or runner behavior is claimed by
 this task.
+
+### Task 2 quality-review hardening
+
+A follow-up TDD cycle closed foundational durability gaps in the model boundary. The first RED run
+failed because the new recursive `freeze_json` API did not exist. A separate focused RED test proved
+that arbitrary objects were still accepted in the node mapping. The hardened implementation now
+recursively copies mutable JSON containers into tuples and read-only mappings, rejects unsupported
+values and non-string JSON keys, and applies the conversion to action inputs, condition expectations,
+and workflow metadata. Source aliases and nested direct mutation attempts are covered.
+
+Runtime construction now rejects booleans/floats for exact integer fields, non-real or non-finite
+policy values, blank lexical fields and mapping keys, invalid condition operators, non-node mapping
+values, and user input/metadata keys beginning with `_engine`. `schema_version` defaults to `1` and
+is validated independently from the editable workflow template `version`. Mapping-backed action and
+workflow objects deliberately raise `TypeError` from `hash()` while retaining frozen equality. The
+milestone plan's Task 2 model contract and Task 8 documentation checklist were updated accordingly.
+
+Fresh hardening verification:
+
+- `python -m pytest tests/workflows/test_models.py -v` - `56 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `110 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 13 source files`.
+- `git diff --check` - exit code 0.
+
+Graph reachability, persistence, actions, checkpoints, and runner behavior remain outside this task.
