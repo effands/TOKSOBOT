@@ -16,6 +16,25 @@ def test_window_device_table_is_read_only(qtbot: QtBot) -> None:
     assert window.device_table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
 
 
+def test_workflow_page_runs_saved_template_on_selected_ready_device(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    device = AndroidDevice("SAFE-1", DeviceState.ONLINE, ConnectionKind.USB)
+    requested: list[tuple[str, str]] = []
+    window.quick_workflow_requested.connect(
+        lambda serial, template: requested.append((serial, template))
+    )
+
+    window.set_devices([device])
+    window.nav_buttons["workflows"].click()
+    window.workflow_start_button.click()
+
+    assert window.current_page_key == "workflows"
+    assert window.workflow_device_combo.currentText() == "Phone 01"
+    assert window.workflow_template_combo.currentData() == "tiktok.gallery"
+    assert requested == [("SAFE-1", "tiktok.gallery")]
+
+
 def test_window_renders_device_rows_and_summary(qtbot: QtBot) -> None:
     window = MainWindow()
     qtbot.addWidget(window)

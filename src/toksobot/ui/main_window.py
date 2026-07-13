@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -40,6 +41,7 @@ class _SessionThemeStore:
 class MainWindow(QMainWindow):
     connect_wifi_requested = Signal(str)
     devices_changed = Signal(list)
+    quick_workflow_requested = Signal(str, str)
 
     _PAGE_META = {
         "dashboard": ("Dashboard", "Automation command center"),
@@ -163,10 +165,7 @@ class MainWindow(QMainWindow):
         )
         self._add_page(
             "workflows",
-            self._build_placeholder_page(
-                "Durable workflow backend ready",
-                "The visual workflow builder is not implemented yet.",
-            ),
+            self._build_workflows_page(),
         )
         self._add_page(
             "products",
@@ -290,6 +289,82 @@ class MainWindow(QMainWindow):
         outer.addWidget(card)
         outer.addStretch()
         return page
+
+    def _build_workflows_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        card = QFrame()
+        card.setObjectName("glassCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(18, 16, 18, 16)
+        card_layout.setSpacing(10)
+        title = QLabel("Quick Workflow")
+        title.setObjectName("sectionTitle")
+        description = QLabel(
+            "Run a saved Android automation template on one connected phone."
+        )
+        description.setObjectName("mutedText")
+        card_layout.addWidget(title)
+        card_layout.addWidget(description)
+
+        controls = QHBoxLayout()
+        controls.setSpacing(10)
+        self.workflow_device_combo = QComboBox()
+        self.workflow_device_combo.setAccessibleName("Workflow device")
+        self.workflow_template_combo = QComboBox()
+        self.workflow_template_combo.setAccessibleName("Workflow template")
+        self.workflow_template_combo.addItem(
+            "TikTok · Open Gallery", "tiktok.gallery"
+        )
+        self.workflow_start_button = QPushButton("▶  Start Workflow")
+        self.workflow_start_button.setObjectName("primaryButton")
+        self.workflow_start_button.setEnabled(False)
+        self.workflow_start_button.clicked.connect(self._request_quick_workflow)
+        controls.addWidget(self.workflow_device_combo, 1)
+        controls.addWidget(self.workflow_template_combo, 2)
+        controls.addWidget(self.workflow_start_button)
+        card_layout.addLayout(controls)
+
+        self.workflow_status_label = QLabel("Connect a ready phone to start")
+        self.workflow_status_label.setObjectName("mutedText")
+        self.workflow_status_label.setWordWrap(True)
+        card_layout.addWidget(self.workflow_status_label)
+        layout.addWidget(card)
+        layout.addStretch()
+        return page
+
+    def _request_quick_workflow(self) -> None:
+        serial = self.workflow_device_combo.currentData()
+        template_id = self.workflow_template_combo.currentData()
+        if not isinstance(serial, str) or not isinstance(template_id, str):
+            return
+        self.set_quick_workflow_running(True)
+        self.quick_workflow_requested.emit(serial, template_id)
+
+    def set_quick_workflow_running(self, running: bool) -> None:
+        self.workflow_start_button.setEnabled(
+            not running and self.workflow_device_combo.count() > 0
+        )
+        self.workflow_start_button.setText(
+            "Running..." if running else "▶  Start Workflow"
+        )
+
+    def show_quick_workflow_progress(self, message: str) -> None:
+        self.workflow_status_label.setText(message)
+
+    def show_quick_workflow_success(self, message: str) -> None:
+        self.set_quick_workflow_running(False)
+        self.workflow_status_label.setText(message)
+        self.toast.show_message(message, "success")
+
+    def show_quick_workflow_error(self, message: str) -> None:
+        self.set_quick_workflow_running(False)
+        rendered = f"Workflow stopped: {message}"
+        self.workflow_status_label.setText(rendered)
+        self.toast.show_message(rendered, "error")
 
     def _build_devices_page(self) -> QWidget:
         self.devices_page = QWidget()
@@ -496,7 +571,22 @@ class MainWindow(QMainWindow):
         else:
             self._show_empty_state("No Android devices detected", "neutral")
         self.control_wall.set_devices(devices)
+        self._set_workflow_devices(devices)
         self.devices_changed.emit(devices)
+
+    def _set_workflow_devices(self, devices: list[AndroidDevice]) -> None:
+        selected = self.workflow_device_combo.currentData()
+        self.workflow_device_combo.clear()
+        ready = [device for device in devices if device.state is DeviceState.ONLINE]
+        for index, device in enumerate(ready, start=1):
+            self.workflow_device_combo.addItem(f"Phone {index:02d}", device.serial)
+        if isinstance(selected, str):
+            selected_index = self.workflow_device_combo.findData(selected)
+            if selected_index >= 0:
+                self.workflow_device_combo.setCurrentIndex(selected_index)
+        self.workflow_start_button.setEnabled(bool(ready))
+        if not ready:
+            self.workflow_status_label.setText("Connect a ready phone to start")
 
     def show_discovery_error(self, message: str) -> None:
         self.device_table.setRowCount(0)

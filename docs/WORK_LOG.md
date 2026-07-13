@@ -955,3 +955,17 @@ Fresh verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 22 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+## 2026-07-13 - First executable Android workflow
+
+- Added a real Workflows page with ready-device selection, a saved `TikTok · Open Gallery`
+  template, start/progress/success/error states, and background-thread execution.
+- Added an injected Android quick-workflow executor. The first UIAutomator-based live attempt
+  exposed a repeatable 12-second hierarchy-dump timeout in TikTok. The implementation was changed
+  to force-stop/launch the app, read `wm size`, and use resolution-relative taps.
+- Confirmed on the connected USB phone that the full template opened TikTok creator and then the
+  gallery. No video was selected and nothing was posted.
+- Focused verification before final gates: `29 passed in 1.03s`.
+- Final verification: offscreen `python -m pytest -q` reported `420 passed in 10.82s`;
+  Ruff reported `All checks passed!`; mypy reported no issues in 36 source files; and
+  `git diff --check` exited 0 with line-ending conversion warnings only.

@@ -469,6 +469,18 @@ error type labels are short sanitized identifiers. Cancellation during claim-fre
 Repository failures or concurrent-update races during these best-effort cancellation records are
 suppressed so they cannot replace the original cancellation.
 
+## Quick Workflow vertical slice
+
+The Workflows page now has one executable saved template, `TikTok · Open Gallery`. It selects one
+ready phone by privacy-safe alias, runs outside the Qt UI thread, force-stops and launches the
+Indonesian TikTok package, reads the current Android display size, and uses resolution-relative taps
+to open the creator and device gallery. Progress, success, and safe failure messages are shown in
+the desktop UI. A live USB-device run reached the TikTok gallery successfully.
+
+This is deliberately the first vertical slice, not the complete affiliate workflow. Video
+selection, caption entry, cover selection, product-link selection, posting, account switching,
+looping, Flow generation, and multi-device execution are not implemented by this slice.
+
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is
 recorded in `docs/WORK_LOG.md`.

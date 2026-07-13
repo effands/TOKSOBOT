@@ -6,11 +6,13 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication
 
 from toksobot.devices.adb_client import AdbClient
+from toksobot.devices.quick_workflow import QuickWorkflowExecutor
 from toksobot.devices.service import DeviceService
 from toksobot.screens.adb_transport import AdbScreenTransport
 from toksobot.ui.control_wall import ScreenFleetController
 from toksobot.ui.device_worker import DevicePollWorker, DiscoveryService
 from toksobot.ui.main_window import MainWindow
+from toksobot.ui.quick_workflow_worker import QuickWorkflowService, QuickWorkflowWorker
 from toksobot.ui.theme_store import QSettingsThemeStore
 
 
@@ -19,12 +21,14 @@ class DeviceController(QObject):
 
     request_poll = Signal()
     request_wifi = Signal(str)
+    request_quick_workflow = Signal(str, str)
 
     def __init__(
         self,
         window: MainWindow,
         service: DiscoveryService,
         screen_fleet: ScreenFleetController | None = None,
+        quick_workflow: QuickWorkflowService | None = None,
     ) -> None:
         super().__init__()
         self._window = window
@@ -46,6 +50,19 @@ class DeviceController(QObject):
         window.refresh_button.clicked.connect(self.poll)
         window.connect_wifi_requested.connect(self.connect_wifi)
         self._thread.start()
+        self._workflow_thread: QThread | None = None
+        self._workflow_worker: QuickWorkflowWorker | None = None
+        if quick_workflow is not None:
+            self._workflow_thread = QThread()
+            self._workflow_worker = QuickWorkflowWorker(quick_workflow)
+            self._workflow_worker.moveToThread(self._workflow_thread)
+            self.request_quick_workflow.connect(self._workflow_worker.run_once)
+            self._workflow_worker.progress.connect(window.show_quick_workflow_progress)
+            self._workflow_worker.succeeded.connect(window.show_quick_workflow_success)
+            self._workflow_worker.failed.connect(window.show_quick_workflow_error)
+            self._workflow_thread.finished.connect(self._workflow_worker.deleteLater)
+            window.quick_workflow_requested.connect(self.run_quick_workflow)
+            self._workflow_thread.start()
 
     @property
     def is_running(self) -> bool:
@@ -71,6 +88,12 @@ class DeviceController(QObject):
         self._wifi_in_flight = False
         self._window.set_wifi_connecting(False)
 
+    @Slot(str, str)
+    def run_quick_workflow(self, serial: str, template_id: str) -> None:
+        if self._shutting_down or self._workflow_worker is None:
+            return
+        self.request_quick_workflow.emit(serial, template_id)
+
     def shutdown(self) -> None:
         if self._shutting_down:
             if self._thread.isRunning():
@@ -82,6 +105,12 @@ class DeviceController(QObject):
         self._window.connect_wifi_requested.disconnect(self.connect_wifi)
         self.request_poll.disconnect(self._worker.poll_once)
         self.request_wifi.disconnect(self._worker.connect_wifi)
+        if self._workflow_worker is not None and self._workflow_thread is not None:
+            self._window.quick_workflow_requested.disconnect(self.run_quick_workflow)
+            self.request_quick_workflow.disconnect(self._workflow_worker.run_once)
+            self._workflow_thread.requestInterruption()
+            self._workflow_thread.quit()
+            self._workflow_thread.wait()
         self._thread.requestInterruption()
         self._thread.quit()
         self._thread.wait()
@@ -96,7 +125,12 @@ def build_window() -> tuple[MainWindow, DeviceController]:
         transport_factory=lambda device: AdbScreenTransport(device.serial, adb),
     )
     window.devices_changed.connect(screen_fleet.set_devices)
-    controller = DeviceController(window, DeviceService(adb), screen_fleet)
+    controller = DeviceController(
+        window,
+        DeviceService(adb),
+        screen_fleet,
+        QuickWorkflowExecutor(adb),
+    )
     return window, controller
 
 
