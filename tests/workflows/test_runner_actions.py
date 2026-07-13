@@ -134,6 +134,7 @@ async def test_timeout_exhaustion_fails_run_without_final_sleep(tmp_path: Path) 
     failed = repository.list_events("run")[-1]
     assert failed.event_type == "action.failed"
     assert failed.payload["error_type"] == "TimeoutError"
+    assert failed.payload["message"] == "action timed out"
     assert delays == []
 
 
@@ -168,12 +169,30 @@ async def test_retry_backoff_uses_each_nonfinal_attempt_number(tmp_path: Path) -
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("action_type", "inputs", "handler", "error_type"),
+    ("action_type", "inputs", "handler", "error_type", "message"),
     [
-        ("missing", {}, None, "KeyError"),
-        ("test.wrong", {}, WrongReturnAction(), "TypeError"),
-        ("test.flaky", {"x": "$absent"}, FlakyAction(), "MissingValue"),
-        ("test.flaky", {"x": "$bad\\q"}, FlakyAction(), "PathSyntaxError"),
+        ("missing", {}, None, "KeyError", "action type is not registered"),
+        (
+            "test.wrong",
+            {},
+            WrongReturnAction(),
+            "TypeError",
+            "action returned an invalid result",
+        ),
+        (
+            "test.flaky",
+            {"x": "$absent"},
+            FlakyAction(),
+            "MissingValue",
+            "required input was not found",
+        ),
+        (
+            "test.flaky",
+            {"x": "$bad\\q"},
+            FlakyAction(),
+            "PathSyntaxError",
+            "input path is invalid",
+        ),
     ],
 )
 async def test_invocation_boundary_failures_are_durable(
@@ -182,6 +201,7 @@ async def test_invocation_boundary_failures_are_durable(
     inputs: Mapping[str, object],
     handler: object | None,
     error_type: str,
+    message: str,
 ) -> None:
     node = ActionNode(id="work", action_type=action_type, next_node="end", inputs=inputs)
     repository = make_run(tmp_path, node)
@@ -194,19 +214,27 @@ async def test_invocation_boundary_failures_are_durable(
     assert repository.get_run("run").status is RunStatus.FAILED
     failed = repository.list_events("run")[-1]
     assert failed.payload["error_type"] == error_type
+    assert failed.payload["message"] == message
     if isinstance(handler, FlakyAction) and inputs:
         assert handler.attempts == 0
 
 
 @pytest.mark.asyncio
-async def test_failure_message_is_single_line_capped_and_contains_no_context(
+async def test_plugin_failure_message_redacts_all_exception_content(
     tmp_path: Path,
 ) -> None:
     class UnsafeAction:
         async def execute(
             self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
         ) -> ActionResult:
-            raise ValueError("first\nsecond " + "x" * 1000)
+            raise ValueError(
+                {
+                    "inputs": inputs,
+                    "variables": context.variables,
+                    "secret": "durable-secret",
+                    "multiline": "first\nsecond",
+                }
+            )
 
     node = ActionNode(
         id="work", action_type="unsafe", next_node="end", inputs={"secret": "do-not-log"}
@@ -218,12 +246,21 @@ async def test_failure_message_is_single_line_capped_and_contains_no_context(
     await WorkflowRunner(repository, registry).resume("run")
 
     payload = repository.list_events("run")[-1].payload
-    message = payload["message"]
-    assert isinstance(message, str)
-    assert "\n" not in message
-    assert len(message) <= 240
-    assert "do-not-log" not in message
-    assert "never-log" not in message
+    assert payload["message"] == "action execution failed"
+    serialized = str(dict(payload))
+    for forbidden in (
+        "inputs",
+        "variables",
+        "secret",
+        "durable-secret",
+        "multiline",
+        "first",
+        "second",
+        "do-not-log",
+        "never-log",
+        "\n",
+    ):
+        assert forbidden not in serialized
 
 
 @pytest.mark.asyncio

@@ -310,3 +310,23 @@ Fresh final verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+### Task 6 durable-diagnostic privacy hardening
+
+A follow-up RED run produced six focused failures. A malicious plugin exception containing handler
+inputs, run variables, a secret marker, mapping keys, and multiline text was persisted through raw
+`str(exception)`, and timeout/input/registry/result failures also exposed internal text.
+
+Durable `action.failed` messages are now fixed categories: timeout, missing input, invalid input
+path, unregistered action type, invalid action result, or generic action execution failure. No raw
+plugin exception text is persisted. Error type labels are restricted to capped ASCII
+alphanumeric/underscore identifiers, with stable `KeyError` and `TypeError` labels for the runner's
+registry and result boundaries. Cancellation continues to store no exception message.
+
+Fresh privacy-hardening verification:
+
+- `python -m pytest tests/workflows/test_runner_actions.py -q` - `13 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `245 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

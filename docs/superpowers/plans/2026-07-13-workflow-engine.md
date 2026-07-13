@@ -889,8 +889,9 @@ Expected: collection fails because `WorkflowRunner` is missing.
 Inputs beginning with one `$` resolve from run variables using `resolve_value`; `$$` escapes one
 leading dollar and other JSON inputs remain recursively copied immutable literals. Unknown actions,
 missing or malformed input paths, timeouts, and non-`ActionResult` returns fail through the same
-sanitized event path. Error messages are single-line and capped, without tracebacks or context/input
-representations. External cancellation atomically transitions the current action to `WAITING` with
+sanitized event path. Durable messages are fixed categorical diagnostics and never include raw
+exception text, tracebacks, or context/input representations; error type labels are restricted to
+short ASCII alphanumeric/underscore names. External cancellation atomically transitions the current action to `WAITING` with
 `run.interrupted` when its revision still wins, then always re-raises `CancelledError`.
 
 Task 6 does not execute `ConditionNode` or `LoopNode`. Encountering either atomically moves the run

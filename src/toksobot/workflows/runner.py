@@ -5,6 +5,7 @@ either control node moves the run to review instead of guessing a route.
 """
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from types import MappingProxyType
@@ -21,10 +22,18 @@ from toksobot.workflows.models import (
     freeze_json,
 )
 from toksobot.workflows.repositories import WorkflowRepository, WorkflowRun
-from toksobot.workflows.values import resolve_value
+from toksobot.workflows.values import MissingValue, PathSyntaxError, resolve_value
 
 _TERMINAL = frozenset({RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED})
-_MAX_ERROR_MESSAGE = 240
+_MAX_ERROR_TYPE = 64
+
+
+class _UnknownAction(KeyError):
+    pass
+
+
+class _InvalidActionResult(TypeError):
+    pass
 
 
 class WorkflowRunner:
@@ -77,7 +86,10 @@ class WorkflowRunner:
         for attempt in range(1, node.retry.max_attempts + 1):
             try:
                 inputs = _resolve_inputs(node.inputs, run.variables)
-                handler = self._registry.resolve(node.action_type)
+                try:
+                    handler = self._registry.resolve(node.action_type)
+                except KeyError as error:
+                    raise _UnknownAction from error
                 context = ActionContext(
                     run_id=run.run_id,
                     workflow_id=run.workflow_id,
@@ -87,7 +99,7 @@ class WorkflowRunner:
                 async with asyncio.timeout(node.timeout_seconds):
                     result = await handler.execute(context, inputs)
                 if not isinstance(result, ActionResult):
-                    raise TypeError("action handler must return ActionResult")
+                    raise _InvalidActionResult
             except asyncio.CancelledError:
                 raise
             except Exception as error:
@@ -166,9 +178,23 @@ def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonV
 def _error_type(error: Exception) -> str:
     if isinstance(error, TimeoutError):
         return "TimeoutError"
-    return type(error).__name__
+    if isinstance(error, _UnknownAction):
+        return "KeyError"
+    if isinstance(error, _InvalidActionResult):
+        return "TypeError"
+    sanitized = re.sub(r"[^A-Za-z0-9_]", "_", type(error).__name__)
+    return (sanitized or "Exception")[:_MAX_ERROR_TYPE]
 
 
 def _error_message(error: Exception) -> str:
-    normalized = " ".join(str(error).splitlines()).strip()
-    return normalized[:_MAX_ERROR_MESSAGE]
+    if isinstance(error, TimeoutError):
+        return "action timed out"
+    if isinstance(error, MissingValue):
+        return "required input was not found"
+    if isinstance(error, PathSyntaxError):
+        return "input path is invalid"
+    if isinstance(error, _UnknownAction):
+        return "action type is not registered"
+    if isinstance(error, _InvalidActionResult):
+        return "action returned an invalid result"
+    return "action execution failed"

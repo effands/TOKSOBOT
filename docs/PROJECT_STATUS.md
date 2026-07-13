@@ -197,8 +197,9 @@ final failed attempt also sets `FAILED`, without a redundant `run.failed`. Succe
 
 Single-dollar string inputs resolve through the safe path grammar, while `$$` escapes a literal
 dollar. Handler inputs and literals are recursively immutable. Unknown actions, missing/malformed
-paths, wrong returns, and timeouts use the same sanitized failure path; messages are single-line and
-capped without tracebacks or input/context representations. Cancellation attempts an atomic
+paths, wrong returns, and timeouts use the same sanitized failure path. Durable messages are fixed
+categories and never contain raw exception text, tracebacks, or input/context representations;
+error type labels are short sanitized identifiers. Cancellation attempts an atomic
 `RUNNING` to `WAITING` `run.interrupted` checkpoint and always propagates `CancelledError`.
 
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
