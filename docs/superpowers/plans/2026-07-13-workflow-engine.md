@@ -681,7 +681,8 @@ def test_run_checkpoint_and_events_survive_reopen(tmp_path: Path) -> None:
     path = tmp_path / "workflow.db"
     repository = SQLiteWorkflowRepository(path)
     repository.create_run("run-1", "wf-1", 1, "start", {"product": "p-1"})
-    repository.checkpoint("run-1", "end", RunStatus.RUNNING, {"done": True})
+    run = repository.get_run("run-1")
+    repository.checkpoint("run-1", run.revision, "end", RunStatus.RUNNING, {"done": True})
     repository.append_event("run-1", "action.completed", {"node": "start"})
     reopened = SQLiteWorkflowRepository(path)
     run = reopened.get_run("run-1")
@@ -701,8 +702,9 @@ Expected: collection fails because persistence modules are missing.
 Define in `repositories.py` immutable `WorkflowRun` and `WorkflowEvent` dataclasses plus a
 `WorkflowRepository` protocol with `save_definition()`, `get_definition()`, `create_run()`,
 `get_run()`, merge-based `checkpoint()`, `update_run_status()`, `append_event()`, and
-`list_events()`. The protocol also exposes `transition_with_event()` for one atomic compare-and-swap
-run checkpoint plus event append; callers supply the exact previously read `updated_at` value.
+`list_events()`. Every run mutator requires the exact previously read integer `revision` as its
+compare-and-swap token. The protocol also exposes `transition_with_event()` for one atomic run
+checkpoint plus event append.
 
 Implement `SQLiteWorkflowRepository` with:
 
@@ -716,13 +718,14 @@ CREATE TABLE IF NOT EXISTS workflow_definitions (
   PRIMARY KEY (workflow_id, version)
 );
 CREATE TABLE IF NOT EXISTS workflow_runs (
-  run_id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL PRIMARY KEY,
   workflow_id TEXT NOT NULL,
   workflow_version INTEGER NOT NULL,
   current_node TEXT NOT NULL,
   status TEXT NOT NULL,
   variables_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  revision INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflow_events (
   sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -746,6 +749,10 @@ unversioned databases containing user tables are rejected rather than guessed or
 timestamps are UTC-only. Definition reads repeat graph and path validation, and the atomic
 transition raises `ConcurrentRunUpdate` for a stale snapshot while rolling back state and event
 together on every failure.
+Schema compatibility verifies exact column types, nullability, primary-key positions, foreign keys,
+and event AUTOINCREMENT semantics. New runs start at revision 0 and each successful state mutation
+increments it once. Central transition rules reject illegal status changes and every mutation of a
+terminal run.
 
 - [x] **Step 4: Run persistence and full workflow tests**
 
@@ -866,13 +873,17 @@ Expected: collection fails because `WorkflowRunner` is missing.
 
 1. Load the durable run and its exact workflow version.
 2. Reject terminal runs with `ValueError`.
-3. Mark the run `RUNNING` and append `run.started` only when resuming from `QUEUED` or `WAITING`.
+3. Transition the run to `RUNNING` with `run.started` atomically only when resuming from `QUEUED`
+   or `WAITING`.
 4. For an `ActionNode`, resolve the handler and call it inside `asyncio.timeout(node.timeout_seconds)`.
 5. Retry at most `max_attempts`; sleep `delay_seconds * backoff_multiplier ** (attempt - 1)` between attempts.
 6. Append `action.failed` for every failed attempt with node, attempt, exception class, and sanitized message.
-7. On success, merge outputs into variables, append `action.completed` with evidence, then checkpoint the next node.
-8. When attempts are exhausted, mark the run `FAILED` and return without advancing.
-9. At `EndNode`, checkpoint status `COMPLETED` and append `run.completed`.
+7. On success, merge outputs and checkpoint the next node together with the `action.completed`
+   evidence event through `transition_with_event()` using the run's current revision. The runner
+   must not split a material state mutation across legacy mutation and `append_event()` calls.
+8. When attempts are exhausted, transition to `FAILED` with its failure event atomically and return
+   without advancing.
+9. At `EndNode`, transition to `COMPLETED` with `run.completed` atomically.
 
 Inputs beginning with `$` resolve from run variables using `resolve_value`; other JSON inputs remain literal. Unknown actions or missing input paths fail the run through the same sanitized event path.
 
@@ -983,13 +994,16 @@ Expected: tests fail because control-flow routing and `step_limit` are not imple
 
 - [ ] **Step 3: Implement durable control-flow frames**
 
-Condition nodes evaluate against variables, append `condition.evaluated`, and checkpoint the selected target.
+Condition nodes evaluate against variables, then checkpoint the selected target together with
+`condition.evaluated` through the atomic transition API.
 
-Loop state is stored under the reserved variable key `_engine.loops.<node_id>` with `index`, `items`, and `active`. On first entry, resolve and copy the list, rejecting non-lists. Each entry before `len(items)` sets `item_name`, increments/persists the durable index, and routes to `body_node`. When the body routes back to the loop node, the next item is selected. On completion, remove the active loop frame and route to `next_node`. If the copied list exceeds `max_iterations`, mark the run `NEEDS_REVIEW` and append `loop.limit_exceeded` without executing the body.
+Loop state is stored under the reserved variable key `_engine.loops.<node_id>` with `index`, `items`, and `active`. On first entry, resolve and copy the list, rejecting non-lists. Each entry before `len(items)` sets `item_name`, increments/persists the durable index, and routes to `body_node`. When the body routes back to the loop node, the next item is selected. On completion, remove the active loop frame and route to `next_node`. If the copied list exceeds `max_iterations`, transition the run to `NEEDS_REVIEW` with `loop.limit_exceeded` atomically without executing the body.
 
 To make the body return explicit, extend `LoopNode` with `body_exit_node`; validation requires that node and the runner routes it back to the loop controller. Do not infer return edges from arbitrary action routes.
 
-After each node transition, increment a local transition count. If `step_limit` is reached, checkpoint the current node with `WAITING` and append `run.waiting`. Resume continues from that durable node without replaying the preceding action.
+After each node transition, increment a local transition count. If `step_limit` is reached,
+transition the current node to `WAITING` with `run.waiting` atomically. Resume continues from that
+durable node without replaying the preceding action.
 
 - [ ] **Step 4: Run control-flow, workflow, and full gates**
 

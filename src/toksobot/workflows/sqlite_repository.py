@@ -22,7 +22,6 @@ from toksobot.workflows.repositories import (
     WorkflowRun,
     _mapping,
     _text,
-    _utc_datetime,
 )
 from toksobot.workflows.validation import validate_workflow
 from toksobot.workflows.values import validate_path
@@ -32,9 +31,9 @@ CREATE TABLE IF NOT EXISTS workflow_definitions (
  workflow_id TEXT NOT NULL, version INTEGER NOT NULL, definition_json TEXT NOT NULL,
  PRIMARY KEY (workflow_id, version));
 CREATE TABLE IF NOT EXISTS workflow_runs (
- run_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, workflow_version INTEGER NOT NULL,
+ run_id TEXT NOT NULL PRIMARY KEY, workflow_id TEXT NOT NULL, workflow_version INTEGER NOT NULL,
  current_node TEXT NOT NULL, status TEXT NOT NULL, variables_json TEXT NOT NULL,
- updated_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL, revision INTEGER NOT NULL,
  FOREIGN KEY (workflow_id, workflow_version) REFERENCES workflow_definitions(workflow_id, version));
 CREATE TABLE IF NOT EXISTS workflow_events (
  sequence INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, event_type TEXT NOT NULL,
@@ -50,6 +49,44 @@ class UnsupportedDatabaseSchema(RuntimeError):
 
 class ConcurrentRunUpdate(RuntimeError):
     """Raised when a run changed after the caller's snapshot."""
+
+
+class InvalidRunTransition(ValueError):
+    """Raised when a status mutation violates the run state machine."""
+
+
+_ALLOWED_TRANSITIONS = {
+    RunStatus.QUEUED: frozenset({RunStatus.RUNNING, RunStatus.CANCELLED}),
+    RunStatus.RUNNING: frozenset(
+        {
+            RunStatus.RUNNING,
+            RunStatus.WAITING,
+            RunStatus.NEEDS_REVIEW,
+            RunStatus.FAILED,
+            RunStatus.COMPLETED,
+            RunStatus.CANCELLED,
+        }
+    ),
+    RunStatus.WAITING: frozenset(
+        {
+            RunStatus.RUNNING,
+            RunStatus.FAILED,
+            RunStatus.COMPLETED,
+            RunStatus.CANCELLED,
+        }
+    ),
+    RunStatus.NEEDS_REVIEW: frozenset(
+        {
+            RunStatus.RUNNING,
+            RunStatus.FAILED,
+            RunStatus.COMPLETED,
+            RunStatus.CANCELLED,
+        }
+    ),
+    RunStatus.FAILED: frozenset(),
+    RunStatus.COMPLETED: frozenset(),
+    RunStatus.CANCELLED: frozenset(),
+}
 
 
 def _json(value: object) -> str:
@@ -221,6 +258,24 @@ def _validate_definition(definition: WorkflowDefinition) -> None:
             validate_path(node.items_path)
 
 
+def _revision(value: object, name: str = "expected_revision") -> int:
+    if type(value) is not int:
+        raise TypeError(f"{name} must be an integer")
+    if value < 0:
+        raise ValueError(f"{name} must not be negative")
+    return value
+
+
+def _validate_transition(current: RunStatus, target: RunStatus) -> None:
+    if target not in _ALLOWED_TRANSITIONS[current]:
+        raise InvalidRunTransition(
+            f"invalid run status transition: {current.value} -> {target.value}"
+        )
+
+
+_RUN_COLUMNS = "workflow_id,workflow_version,current_node,status,variables_json,updated_at,revision"
+
+
 def _run_from_row(run_id: str, row: tuple[Any, ...]) -> WorkflowRun:
     try:
         return WorkflowRun(
@@ -230,6 +285,7 @@ def _run_from_row(run_id: str, row: tuple[Any, ...]) -> WorkflowRun:
             row[2],
             RunStatus(row[3]),
             json.loads(row[4]),
+            row[6],
             datetime.fromisoformat(row[5]),
         )
     except (ValueError, TypeError, json.JSONDecodeError) as error:
@@ -263,23 +319,57 @@ class SQLiteWorkflowRepository:
 
     @staticmethod
     def _verify_schema(connection: sqlite3.Connection) -> None:
-        required = {
-            "workflow_definitions": {"workflow_id", "version", "definition_json"},
-            "workflow_runs": {
-                "run_id",
-                "workflow_id",
-                "workflow_version",
-                "current_node",
-                "status",
-                "variables_json",
-                "updated_at",
-            },
-            "workflow_events": {"sequence", "run_id", "event_type", "payload_json", "created_at"},
+        expected = {
+            "workflow_definitions": [
+                ("workflow_id", "TEXT", 1, 1),
+                ("version", "INTEGER", 1, 2),
+                ("definition_json", "TEXT", 1, 0),
+            ],
+            "workflow_runs": [
+                ("run_id", "TEXT", 1, 1),
+                ("workflow_id", "TEXT", 1, 0),
+                ("workflow_version", "INTEGER", 1, 0),
+                ("current_node", "TEXT", 1, 0),
+                ("status", "TEXT", 1, 0),
+                ("variables_json", "TEXT", 1, 0),
+                ("updated_at", "TEXT", 1, 0),
+                ("revision", "INTEGER", 1, 0),
+            ],
+            "workflow_events": [
+                ("sequence", "INTEGER", 0, 1),
+                ("run_id", "TEXT", 1, 0),
+                ("event_type", "TEXT", 1, 0),
+                ("payload_json", "TEXT", 1, 0),
+                ("created_at", "TEXT", 1, 0),
+            ],
         }
-        for table, columns in required.items():
-            actual = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
-            if not columns <= actual:
+        for table, columns in expected.items():
+            actual = [
+                (row[1], row[2].upper(), row[3], row[5])
+                for row in connection.execute(f"PRAGMA table_info({table})")
+            ]
+            if actual != columns:
                 raise UnsupportedDatabaseSchema("unsupported database schema layout")
+        run_fks = sorted(
+            (row[0], row[1], row[2], row[3], row[4])
+            for row in connection.execute("PRAGMA foreign_key_list(workflow_runs)")
+        )
+        if run_fks != [
+            (0, 0, "workflow_definitions", "workflow_id", "workflow_id"),
+            (0, 1, "workflow_definitions", "workflow_version", "version"),
+        ]:
+            raise UnsupportedDatabaseSchema("unsupported database schema foreign keys")
+        event_fks = [
+            (row[0], row[1], row[2], row[3], row[4])
+            for row in connection.execute("PRAGMA foreign_key_list(workflow_events)")
+        ]
+        if event_fks != [(0, 0, "workflow_runs", "run_id", "run_id")]:
+            raise UnsupportedDatabaseSchema("unsupported database schema foreign keys")
+        sql_row = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='workflow_events'"
+        ).fetchone()
+        if sql_row is None or "AUTOINCREMENT" not in sql_row[0].upper():
+            raise UnsupportedDatabaseSchema("unsupported database schema autoincrement")
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=self._timeout)
@@ -337,7 +427,7 @@ class SQLiteWorkflowRepository:
                 connection.execute("BEGIN IMMEDIATE")
                 now = _utc_now()
                 connection.execute(
-                    "INSERT INTO workflow_runs VALUES (?,?,?,?,?,?,?)",
+                    "INSERT INTO workflow_runs VALUES (?,?,?,?,?,?,?,?)",
                     (
                         run_id,
                         workflow_id,
@@ -346,20 +436,20 @@ class SQLiteWorkflowRepository:
                         RunStatus.QUEUED.value,
                         _json(frozen),
                         _iso(now),
+                        0,
                     ),
                 )
         except sqlite3.IntegrityError as error:
             raise ValueError("workflow run already exists") from error
         return WorkflowRun(
-            run_id, workflow_id, workflow_version, current_node, RunStatus.QUEUED, frozen, now
+            run_id, workflow_id, workflow_version, current_node, RunStatus.QUEUED, frozen, 0, now
         )
 
     def get_run(self, run_id: str) -> WorkflowRun:
         _text(run_id, "run_id")
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT workflow_id,workflow_version,current_node,status,variables_json,updated_at "
-                "FROM workflow_runs WHERE run_id=?",
+                f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
             ).fetchone()
         if row is None:
@@ -367,8 +457,14 @@ class SQLiteWorkflowRepository:
         return _run_from_row(run_id, row)
 
     def checkpoint(
-        self, run_id: str, current_node: str, status: RunStatus, variables: Mapping[str, JsonValue]
+        self,
+        run_id: str,
+        expected_revision: int,
+        current_node: str,
+        status: RunStatus,
+        variables: Mapping[str, JsonValue],
     ) -> WorkflowRun:
+        expected = _revision(expected_revision)
         _text(current_node, "current_node")
         if not isinstance(status, RunStatus):
             raise TypeError("status must be a RunStatus")
@@ -376,13 +472,15 @@ class SQLiteWorkflowRepository:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT workflow_id,workflow_version,current_node,status,variables_json,updated_at "
-                "FROM workflow_runs "
-                "WHERE run_id=?",
+                f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
             ).fetchone()
             if row is None:
                 raise KeyError(run_id)
+            old_run = _run_from_row(run_id, row)
+            if old_run.revision != expected:
+                raise ConcurrentRunUpdate("concurrent run update")
+            _validate_transition(old_run.status, status)
             definition_row = connection.execute(
                 "SELECT definition_json FROM workflow_definitions "
                 "WHERE workflow_id=? AND version=?",
@@ -400,34 +498,39 @@ class SQLiteWorkflowRepository:
             merged.update(additions)
             now = _utc_now()
             connection.execute(
-                "UPDATE workflow_runs SET current_node=?,status=?,variables_json=?,updated_at=? "
+                "UPDATE workflow_runs SET current_node=?,status=?,variables_json=?,updated_at=?,"
+                "revision=revision+1 "
                 "WHERE run_id=?",
                 (current_node, status.value, _json(merged), _iso(now), run_id),
             )
-        return WorkflowRun(run_id, row[0], row[1], current_node, status, merged, now)
+        return WorkflowRun(run_id, row[0], row[1], current_node, status, merged, expected + 1, now)
 
-    def update_run_status(self, run_id: str, status: RunStatus) -> WorkflowRun:
+    def update_run_status(
+        self, run_id: str, expected_revision: int, status: RunStatus
+    ) -> WorkflowRun:
         _text(run_id, "run_id")
+        expected = _revision(expected_revision)
         if not isinstance(status, RunStatus):
             raise TypeError("status must be a RunStatus")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT workflow_id,workflow_version,current_node,status,variables_json,updated_at "
-                "FROM workflow_runs WHERE run_id=?",
+                f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
             ).fetchone()
             if row is None:
                 raise KeyError(run_id)
-            _run_from_row(run_id, row)
+            old_run = _run_from_row(run_id, row)
+            if old_run.revision != expected:
+                raise ConcurrentRunUpdate("concurrent run update")
+            _validate_transition(old_run.status, status)
             now = _utc_now()
             connection.execute(
-                "UPDATE workflow_runs SET status=?,updated_at=? WHERE run_id=?",
+                "UPDATE workflow_runs SET status=?,updated_at=?,revision=revision+1 WHERE run_id=?",
                 (status.value, _iso(now), run_id),
             )
             updated_row = connection.execute(
-                "SELECT workflow_id,workflow_version,current_node,status,variables_json,updated_at "
-                "FROM workflow_runs WHERE run_id=?",
+                f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
             ).fetchone()
             assert updated_row is not None
@@ -462,7 +565,7 @@ class SQLiteWorkflowRepository:
     def transition_with_event(
         self,
         run_id: str,
-        expected_updated_at: datetime,
+        expected_revision: int,
         current_node: str,
         status: RunStatus,
         variables: Mapping[str, JsonValue],
@@ -470,7 +573,7 @@ class SQLiteWorkflowRepository:
         payload: Mapping[str, JsonValue],
     ) -> tuple[WorkflowRun, WorkflowEvent]:
         _text(run_id, "run_id")
-        expected = _utc_datetime(expected_updated_at, "expected_updated_at")
+        expected = _revision(expected_revision)
         _text(current_node, "current_node")
         if not isinstance(status, RunStatus):
             raise TypeError("status must be a RunStatus")
@@ -480,15 +583,15 @@ class SQLiteWorkflowRepository:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT workflow_id,workflow_version,current_node,status,variables_json,updated_at "
-                "FROM workflow_runs WHERE run_id=?",
+                f"SELECT {_RUN_COLUMNS} FROM workflow_runs WHERE run_id=?",
                 (run_id,),
             ).fetchone()
             if row is None:
                 raise KeyError(run_id)
             old_run = _run_from_row(run_id, row)
-            if old_run.updated_at != expected:
+            if old_run.revision != expected:
                 raise ConcurrentRunUpdate("concurrent run update")
+            _validate_transition(old_run.status, status)
             definition_row = connection.execute(
                 "SELECT definition_json FROM workflow_definitions "
                 "WHERE workflow_id=? AND version=?",
@@ -503,7 +606,8 @@ class SQLiteWorkflowRepository:
             merged.update(additions)
             now = _utc_now()
             connection.execute(
-                "UPDATE workflow_runs SET current_node=?,status=?,variables_json=?,updated_at=? "
+                "UPDATE workflow_runs SET current_node=?,status=?,variables_json=?,updated_at=?,"
+                "revision=revision+1 "
                 "WHERE run_id=?",
                 (current_node, status.value, _json(merged), _iso(now), run_id),
             )
@@ -515,7 +619,7 @@ class SQLiteWorkflowRepository:
             sequence = cursor.lastrowid
         assert sequence is not None
         return (
-            WorkflowRun(run_id, row[0], row[1], current_node, status, merged, now),
+            WorkflowRun(run_id, row[0], row[1], current_node, status, merged, expected + 1, now),
             WorkflowEvent(sequence, run_id, event_type, frozen_payload, now),
         )
 

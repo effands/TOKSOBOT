@@ -238,8 +238,8 @@ two repository instances. No workflow runner or control execution was added.
 
 Fresh verification before handoff:
 
-- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `19 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `218 passed`.
+- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `32 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `231 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 18 source files`.
 - `git diff --check` - exit code 0.
@@ -262,6 +262,20 @@ two-repository stale-snapshot conflict.
 
 All mutable write paths now acquire an immediate SQLite transaction before loading state and
 sampling time. `transition_with_event()` provides the future runner boundary for an exact
-`updated_at` compare-and-swap followed by a merged checkpoint and event insert in the same
+integer-revision compare-and-swap followed by a merged checkpoint and event insert in the same
 transaction. The refreshed focused/full evidence above includes this hardening. No runner or
 workflow control execution was added.
+
+### Task 5 schema and revision invariant hardening
+
+The focused RED run failed during collection because `InvalidRunTransition` and the revision-based
+mutator contract were absent. Schema version 1 now requires exact column type/nullability/primary
+key metadata, the composite run-definition and event-run foreign keys, and event AUTOINCREMENT.
+Lookalike version-1 schemas with missing primary keys, nullability, foreign keys, or AUTOINCREMENT are
+rejected with `UnsupportedDatabaseSchema`.
+
+New runs start at revision 0. Checkpoint, status, and atomic state/event methods require the exact
+revision, increment it once, and reject stale callers. A shared status machine rejects queued to
+completed shortcuts and all terminal-run mutations through every state API. Timestamps remain UTC
+audit evidence only. Task 6 documentation now requires `transition_with_event()` for material
+runner changes; split state mutation plus `append_event()` is not an authorized runner path.

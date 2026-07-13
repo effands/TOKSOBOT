@@ -150,7 +150,7 @@ queued, and checkpoint by merging supplied variables into existing durable varia
 AUTOINCREMENT order and immutable payloads across repository reopen. This task does not implement or
 claim workflow runner, action execution, pause/resume control flow, or device automation behavior.
 
-Fresh Task 5 verification passed with `19 passed` in the focused persistence suite and `218 passed`
+Fresh Task 5 verification passed with `32 passed` in the focused persistence suite and `231 passed`
 in the complete offscreen suite. Ruff reported `All checks passed!`, mypy reported no issues in 18
 source files, and `git diff --check` exited 0.
 
@@ -165,8 +165,16 @@ rejects unsupported versions or ambiguous unversioned databases with user tables
 validation, and durable timestamps must be timezone-aware UTC values.
 
 Legacy checkpoint, status, and event writes now acquire `BEGIN IMMEDIATE` before reading state or
-sampling timestamps. The repository protocol additionally exposes an atomic compare-and-swap
-`transition_with_event()` operation: it verifies the caller's exact `updated_at` snapshot, merges
-variables, updates state, and appends its event in one transaction. A stale snapshot raises
+sampling timestamps. Run state mutators require the caller's exact integer revision, increment it
+once on success, and centrally enforce allowed status transitions; terminal runs cannot be mutated.
+The repository protocol additionally exposes an atomic compare-and-swap
+`transition_with_event()` operation: it verifies the revision, merges variables, updates state, and
+appends its event in one transaction. A stale snapshot raises
 `ConcurrentRunUpdate`; validation or persistence failures roll back both state and event. No runner
 uses this protocol yet, and no runner behavior is claimed.
+
+Version 1 schema compatibility is exact rather than name-only: column types, nullability, primary
+key positions, composite and event foreign keys, and event AUTOINCREMENT are verified. Timestamp
+values remain UTC audit fields and are not concurrency tokens. Event-only `append_event()` remains
+available, but Task 6 runner material transitions must use `transition_with_event()` instead of
+splitting state and event writes.

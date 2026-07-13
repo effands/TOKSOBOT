@@ -44,6 +44,7 @@ class WorkflowRun:
     current_node: str
     status: RunStatus
     variables: Mapping[str, JsonValue]
+    revision: int
     updated_at: datetime
 
     def __post_init__(self) -> None:
@@ -57,6 +58,10 @@ class WorkflowRun:
         if not isinstance(self.status, RunStatus):
             raise TypeError("status must be a RunStatus")
         object.__setattr__(self, "variables", _mapping(self.variables, "variables"))
+        if type(self.revision) is not int:
+            raise TypeError("revision must be an integer")
+        if self.revision < 0:
+            raise ValueError("revision must not be negative")
         _utc_datetime(self.updated_at, "updated_at")
 
 
@@ -92,9 +97,16 @@ class WorkflowRepository(Protocol):
     ) -> WorkflowRun: ...
     def get_run(self, run_id: str) -> WorkflowRun: ...
     def checkpoint(
-        self, run_id: str, current_node: str, status: RunStatus, variables: Mapping[str, JsonValue]
+        self,
+        run_id: str,
+        expected_revision: int,
+        current_node: str,
+        status: RunStatus,
+        variables: Mapping[str, JsonValue],
     ) -> WorkflowRun: ...
-    def update_run_status(self, run_id: str, status: RunStatus) -> WorkflowRun: ...
+    def update_run_status(
+        self, run_id: str, expected_revision: int, status: RunStatus
+    ) -> WorkflowRun: ...
     def append_event(
         self, run_id: str, event_type: str, payload: Mapping[str, JsonValue]
     ) -> WorkflowEvent: ...
@@ -102,7 +114,7 @@ class WorkflowRepository(Protocol):
     def transition_with_event(
         self,
         run_id: str,
-        expected_updated_at: datetime,
+        expected_revision: int,
         current_node: str,
         status: RunStatus,
         variables: Mapping[str, JsonValue],

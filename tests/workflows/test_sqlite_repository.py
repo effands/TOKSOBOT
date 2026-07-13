@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from dataclasses import FrozenInstanceError
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import MappingProxyType
 
@@ -21,6 +21,7 @@ from toksobot.workflows.repositories import WorkflowEvent, WorkflowRun
 from toksobot.workflows.sqlite_repository import (
     DATABASE_SCHEMA_VERSION,
     ConcurrentRunUpdate,
+    InvalidRunTransition,
     SQLiteWorkflowRepository,
     UnsupportedDatabaseSchema,
 )
@@ -121,7 +122,7 @@ def test_run_checkpoint_events_are_immutable_and_survive_reopen(tmp_path: Path) 
     with pytest.raises(FrozenInstanceError):
         run.status = RunStatus.RUNNING  # type: ignore[misc]
 
-    repository.checkpoint("run-1", "end", RunStatus.RUNNING, {"done": {"ok": True}})
+    repository.checkpoint("run-1", run.revision, "end", RunStatus.RUNNING, {"done": {"ok": True}})
     payload = {"node": {"id": "start"}}
     first = repository.append_event("run-1", "action.completed", payload)
     payload["node"]["id"] = "changed"
@@ -149,7 +150,7 @@ def test_create_run_and_checkpoint_validate_and_rollback(tmp_path: Path) -> None
         repository.create_run("bad-node", "wf-1", 1, "absent", {})
     repository.create_run("run", "wf-1", 1, "start", {"kept": True})
     with pytest.raises(ValueError, match="current_node"):
-        repository.checkpoint("run", "absent", RunStatus.RUNNING, {"lost": True})
+        repository.checkpoint("run", 0, "absent", RunStatus.RUNNING, {"lost": True})
     loaded = repository.get_run("run")
     assert loaded.current_node == "start"
     assert dict(loaded.variables) == {"kept": True}
@@ -164,7 +165,7 @@ def test_missing_records_and_invalid_public_values_are_rejected(tmp_path: Path) 
     with pytest.raises(KeyError):
         repository.list_events("missing")
     with pytest.raises((TypeError, ValueError)):
-        repository.update_run_status("", RunStatus.RUNNING)
+        repository.update_run_status("", 0, RunStatus.RUNNING)
 
 
 def test_corrupt_or_unknown_serialized_definition_is_rejected(tmp_path: Path) -> None:
@@ -276,7 +277,7 @@ def test_atomic_transition_merges_state_and_appends_event(tmp_path: Path) -> Non
     before = repository.create_run("run", "wf-1", 1, "start", {"kept": True})
     run, event = repository.transition_with_event(
         "run",
-        before.updated_at,
+        before.revision,
         "check",
         RunStatus.RUNNING,
         {"added": 1},
@@ -295,11 +296,11 @@ def test_stale_atomic_transition_has_no_partial_write(tmp_path: Path) -> None:
     stale = first.create_run("run", "wf-1", 1, "start", {})
     second = SQLiteWorkflowRepository(path)
     fresh, _ = second.transition_with_event(
-        "run", stale.updated_at, "check", RunStatus.RUNNING, {"winner": True}, "won", {}
+        "run", stale.revision, "check", RunStatus.RUNNING, {"winner": True}, "won", {}
     )
     with pytest.raises(ConcurrentRunUpdate, match="concurrent run update"):
         first.transition_with_event(
-            "run", stale.updated_at, "end", RunStatus.COMPLETED, {"loser": True}, "lost", {}
+            "run", stale.revision, "end", RunStatus.COMPLETED, {"loser": True}, "lost", {}
         )
     assert first.get_run("run") == fresh
     assert [event.event_type for event in first.list_events("run")] == ["won"]
@@ -311,14 +312,14 @@ def test_invalid_atomic_transition_rolls_back_state_and_event(tmp_path: Path) ->
     before = repository.create_run("run", "wf-1", 1, "start", {})
     with pytest.raises(ValueError, match="event_type"):
         repository.transition_with_event(
-            "run", before.updated_at, "check", RunStatus.RUNNING, {"changed": True}, " ", {}
+            "run", before.revision, "check", RunStatus.RUNNING, {"changed": True}, " ", {}
         )
     assert repository.get_run("run") == before
     assert repository.list_events("run") == ()
     with pytest.raises(TypeError, match="unsupported JSON"):
         repository.transition_with_event(
             "run",
-            before.updated_at,
+            before.revision,
             "check",
             RunStatus.RUNNING,
             {"changed": True},
@@ -332,7 +333,7 @@ def test_invalid_atomic_transition_rolls_back_state_and_event(tmp_path: Path) ->
 def test_repository_values_and_decoders_require_utc_timestamps(tmp_path: Path) -> None:
     plus_seven = timezone(timedelta(hours=7))
     with pytest.raises(ValueError, match="UTC"):
-        WorkflowRun("run", "wf", 1, "node", RunStatus.QUEUED, {}, datetime.now(plus_seven))
+        WorkflowRun("run", "wf", 1, "node", RunStatus.QUEUED, {}, 0, datetime.now(plus_seven))
     with pytest.raises(ValueError, match="UTC"):
         WorkflowEvent(1, "run", "event", {}, datetime.now(plus_seven))
     path = tmp_path / "workflow.db"
@@ -346,3 +347,97 @@ def test_repository_values_and_decoders_require_utc_timestamps(tmp_path: Path) -
         )
     with pytest.raises(ValueError, match="invalid workflow run payload"):
         repository.get_run("run")
+
+
+@pytest.mark.parametrize(
+    "defect",
+    ["definition_pk", "run_nullability", "event_autoincrement", "run_fk", "event_fk"],
+)
+def test_version_one_lookalike_schema_with_constraint_defect_is_rejected(
+    tmp_path: Path, defect: str
+) -> None:
+    path = tmp_path / f"{defect}.db"
+    definitions = (
+        "CREATE TABLE workflow_definitions (workflow_id TEXT NOT NULL, version INTEGER NOT NULL, "
+        "definition_json TEXT NOT NULL, PRIMARY KEY(workflow_id, version))"
+    )
+    runs = (
+        "CREATE TABLE workflow_runs (run_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, "
+        "workflow_version INTEGER NOT NULL, current_node TEXT NOT NULL, status TEXT NOT NULL, "
+        "variables_json TEXT NOT NULL, updated_at TEXT NOT NULL, revision INTEGER NOT NULL, "
+        "FOREIGN KEY(workflow_id,workflow_version) "
+        "REFERENCES workflow_definitions(workflow_id,version))"
+    )
+    events = (
+        "CREATE TABLE workflow_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "run_id TEXT NOT NULL, event_type TEXT NOT NULL, payload_json TEXT NOT NULL, "
+        "created_at TEXT NOT NULL, FOREIGN KEY(run_id) REFERENCES workflow_runs(run_id))"
+    )
+    if defect == "definition_pk":
+        definitions = definitions.replace(", PRIMARY KEY(workflow_id, version)", "")
+    elif defect == "run_nullability":
+        runs = runs.replace("status TEXT NOT NULL", "status TEXT")
+    elif defect == "event_autoincrement":
+        events = events.replace(" PRIMARY KEY AUTOINCREMENT", " PRIMARY KEY")
+    elif defect == "run_fk":
+        runs = runs.replace(
+            ", FOREIGN KEY(workflow_id,workflow_version) "
+            "REFERENCES workflow_definitions(workflow_id,version)",
+            "",
+        )
+    else:
+        events = events.replace(", FOREIGN KEY(run_id) REFERENCES workflow_runs(run_id)", "")
+    with sqlite3.connect(path) as connection:
+        connection.executescript(f"{definitions};{runs};{events};PRAGMA user_version=1;")
+    with pytest.raises(UnsupportedDatabaseSchema, match="unsupported database schema"):
+        SQLiteWorkflowRepository(path)
+
+
+def test_revision_is_monotonic_cas_token_and_timestamp_is_audit_only(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    queued = repository.create_run("run", "wf-1", 1, "start", {})
+    assert queued.revision == 0
+    running = repository.update_run_status("run", queued.revision, RunStatus.RUNNING)
+    assert running.revision == 1
+    checkpointed = repository.checkpoint(
+        "run", running.revision, "check", RunStatus.RUNNING, {"step": 1}
+    )
+    assert checkpointed.revision == 2
+    with pytest.raises(ConcurrentRunUpdate, match="concurrent run update"):
+        repository.update_run_status("run", running.revision, RunStatus.WAITING)
+
+
+@pytest.mark.parametrize("revision", [-1, True, 1.5])
+def test_workflow_run_requires_exact_nonnegative_revision(revision: object) -> None:
+    with pytest.raises((TypeError, ValueError), match="revision"):
+        WorkflowRun("run", "wf", 1, "node", RunStatus.QUEUED, {}, revision, datetime.now(UTC))
+
+
+@pytest.mark.parametrize("api", ["status", "checkpoint", "transition"])
+def test_terminal_runs_cannot_be_mutated_by_any_state_api(tmp_path: Path, api: str) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    queued = repository.create_run("run", "wf-1", 1, "start", {})
+    running = repository.update_run_status("run", queued.revision, RunStatus.RUNNING)
+    completed = repository.update_run_status("run", running.revision, RunStatus.COMPLETED)
+    with pytest.raises(InvalidRunTransition, match="invalid run status transition"):
+        if api == "status":
+            repository.update_run_status("run", completed.revision, RunStatus.RUNNING)
+        elif api == "checkpoint":
+            repository.checkpoint(
+                "run", completed.revision, "end", RunStatus.COMPLETED, {"changed": True}
+            )
+        else:
+            repository.transition_with_event(
+                "run", completed.revision, "end", RunStatus.COMPLETED, {}, "invalid", {}
+            )
+    assert repository.get_run("run") == completed
+
+
+def test_queued_run_cannot_skip_directly_to_completed(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    repository.save_definition(example_workflow())
+    queued = repository.create_run("run", "wf-1", 1, "start", {})
+    with pytest.raises(InvalidRunTransition, match="invalid run status transition"):
+        repository.update_run_status("run", queued.revision, RunStatus.COMPLETED)
