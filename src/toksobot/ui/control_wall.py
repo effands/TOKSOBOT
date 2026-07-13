@@ -1,0 +1,290 @@
+from collections.abc import Callable
+
+from PySide6.QtCore import QEvent, QObject, Signal
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QLabel,
+    QScrollArea,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from toksobot.devices.models import AndroidDevice
+from toksobot.screens.group import (
+    GroupBroadcaster,
+    GroupMemberState,
+    decide_group_targets,
+)
+from toksobot.screens.models import (
+    DeviceCommand,
+    NavigationCommand,
+    PointerCommand,
+    ScreenFrame,
+    SessionHealth,
+    StreamMode,
+    SwipeCommand,
+)
+from toksobot.screens.protocols import ScreenTransport
+from toksobot.screens.session import AdaptiveRatePolicy
+from toksobot.ui.device_preview import DevicePreviewCard, FocusController
+from toksobot.ui.screen_worker import ScreenSessionController
+
+
+class ControlWall(QWidget):
+    command_requested = Signal(str, object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._cards: dict[str, DevicePreviewCard] = {}
+        self._devices: dict[str, AndroidDevice] = {}
+        self._frames: dict[str, ScreenFrame] = {}
+        self._focused_serial: str | None = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.stack = QStackedWidget()
+        layout.addWidget(self.stack)
+
+        self.wall_page = QWidget()
+        wall_layout = QVBoxLayout(self.wall_page)
+        wall_layout.setContentsMargins(0, 0, 0, 0)
+        wall_layout.setSpacing(10)
+        self.empty_label = QLabel(
+            "Connect an Android device to start a live control preview."
+        )
+        self.empty_label.setObjectName("emptyState")
+        self.empty_label.setMinimumHeight(180)
+        wall_layout.addWidget(self.empty_label)
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.grid_host = QWidget()
+        self.grid = QGridLayout(self.grid_host)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setHorizontalSpacing(12)
+        self.grid.setVerticalSpacing(12)
+        self.scroll_area.setWidget(self.grid_host)
+        self.scroll_area.hide()
+        wall_layout.addWidget(self.scroll_area, 1)
+        self.stack.addWidget(self.wall_page)
+
+        self.focus_controller = FocusController()
+        self.focus_controller.close_requested.connect(self.close_focus)
+        self.focus_controller.command_requested.connect(self._send_focused_command)
+        self.stack.addWidget(self.focus_controller)
+        self.stack.setCurrentWidget(self.wall_page)
+
+    @property
+    def card_count(self) -> int:
+        return len(self._cards)
+
+    def card_for(self, serial: str) -> DevicePreviewCard:
+        return self._cards[serial]
+
+    def latest_frame(self, serial: str) -> ScreenFrame | None:
+        return self._frames.get(serial)
+
+    def set_devices(self, devices: list[AndroidDevice]) -> None:
+        unique: dict[str, AndroidDevice] = {}
+        for device in devices:
+            if device.serial not in unique and len(unique) < 10:
+                unique[device.serial] = device
+        removed = set(self._cards) - set(unique)
+        for serial in removed:
+            card = self._cards.pop(serial)
+            self.grid.removeWidget(card)
+            card.deleteLater()
+            self._frames.pop(serial, None)
+        self._devices = unique
+        for index, (serial, device) in enumerate(unique.items(), start=1):
+            if serial not in self._cards:
+                self._add_device(device, f"Phone {index:02d}")
+        self._reflow()
+        has_cards = bool(self._cards)
+        self.empty_label.setVisible(not has_cards)
+        self.scroll_area.setVisible(has_cards)
+        if self._focused_serial not in self._cards:
+            self.close_focus()
+
+    def add_device(self, device: AndroidDevice) -> DevicePreviewCard:
+        current = list(self._devices.values())
+        current.append(device)
+        self.set_devices(current)
+        return self._cards[device.serial]
+
+    def _add_device(self, device: AndroidDevice, alias: str) -> None:
+        card = DevicePreviewCard(alias, StreamMode.ADB_FALLBACK)
+        card.setToolTip(device.model)
+        card.command_requested.connect(
+            lambda command, serial=device.serial: self.command_requested.emit(
+                serial, command
+            )
+        )
+        card.focus_requested.connect(
+            lambda serial=device.serial: self.open_focus(serial)
+        )
+        self._cards[device.serial] = card
+
+    def open_focus(self, serial: str) -> None:
+        card = self._cards.get(serial)
+        if card is None:
+            return
+        self._focused_serial = serial
+        frame = self._frames.get(serial)
+        self.focus_controller.set_device(
+            card.alias_label.text(), frame.png_bytes if frame is not None else None
+        )
+        self.stack.setCurrentWidget(self.focus_controller)
+
+    def close_focus(self) -> None:
+        self._focused_serial = None
+        self.stack.setCurrentWidget(self.wall_page)
+
+    def update_frame(self, serial: str, frame: ScreenFrame) -> None:
+        card = self._cards.get(serial)
+        if card is None:
+            return
+        self._frames[serial] = frame
+        card.set_frame(frame.png_bytes)
+        card.set_status("Live")
+        if serial == self._focused_serial:
+            self.focus_controller.screen_surface.set_frame(frame.png_bytes)
+
+    def update_status(self, serial: str, message: str, *, error: bool = False) -> None:
+        card = self._cards.get(serial)
+        if card is not None:
+            card.set_status(message, error=error)
+
+    def selected_group_serials(self) -> tuple[str, ...]:
+        return tuple(
+            serial
+            for serial, card in self._cards.items()
+            if card.group_checkbox.isChecked()
+        )
+
+    def event(self, event: QEvent) -> bool:
+        result = super().event(event)
+        if event.type() is QEvent.Type.Resize:
+            self._reflow()
+        return result
+
+    def _reflow(self) -> None:
+        width = max(1, self.scroll_area.viewport().width())
+        columns = max(1, min(5, width // 220))
+        for index, card in enumerate(self._cards.values()):
+            self.grid.addWidget(card, index // columns, index % columns)
+
+    def _send_focused_command(self, command: DeviceCommand) -> None:
+        if self._focused_serial is not None:
+            self.command_requested.emit(self._focused_serial, command)
+
+
+class ScreenFleetController(QObject):
+    """Coordinate independent sessions without exposing transport work to widgets."""
+
+    def __init__(
+        self,
+        wall: ControlWall,
+        transport_factory: Callable[[AndroidDevice], ScreenTransport],
+        session_factory: Callable[
+            [ScreenTransport], ScreenSessionController
+        ] = ScreenSessionController,
+    ) -> None:
+        super().__init__(wall)
+        self._wall = wall
+        self._transport_factory = transport_factory
+        self._session_factory = session_factory
+        self._sessions: dict[str, ScreenSessionController] = {}
+        self._health: dict[str, SessionHealth] = {}
+        self._rate_policy = AdaptiveRatePolicy()
+        self._shutting_down = False
+        wall.command_requested.connect(self._route_command)
+
+    def set_devices(self, devices: list[AndroidDevice]) -> None:
+        if self._shutting_down:
+            return
+        self._wall.set_devices(devices)
+        desired = {device.serial: device for device in devices[:10]}
+        for serial in set(self._sessions) - set(desired):
+            self._sessions.pop(serial).shutdown()
+            self._health.pop(serial, None)
+        for serial, device in desired.items():
+            if serial in self._sessions:
+                continue
+            session = self._session_factory(self._transport_factory(device))
+            session.frame_ready.connect(
+                lambda frame, duration, current=serial: self._on_frame(
+                    current, frame, duration
+                )
+            )
+            session.failed.connect(
+                lambda message, current=serial: self._wall.update_status(
+                    current, message, error=True
+                )
+            )
+            session.command_failed.connect(
+                lambda message, current=serial: self._wall.update_status(
+                    current, message, error=True
+                )
+            )
+            self._sessions[serial] = session
+            session.start()
+
+    def shutdown(self) -> None:
+        if self._shutting_down:
+            return
+        self._shutting_down = True
+        for session in self._sessions.values():
+            session.shutdown()
+        self._sessions.clear()
+        self._health.clear()
+
+    def _on_frame(self, serial: str, frame: object, duration: float) -> None:
+        if not isinstance(frame, ScreenFrame):
+            self._wall.update_status(serial, "invalid screen frame", error=True)
+            return
+        self._wall.update_frame(serial, frame)
+        self._health[serial] = SessionHealth(
+            True,
+            True,
+            frame.size.orientation,
+            mode=StreamMode.ADB_FALLBACK,
+        )
+        session = self._sessions.get(serial)
+        if session is not None:
+            interval = self._rate_policy.interval_ms(
+                StreamMode.ADB_FALLBACK,
+                visible=True,
+                capture_seconds=max(0.0, duration),
+            )
+            session.set_interval(interval)
+        card = self._wall.card_for(serial)
+        card.set_fps(1.0 / duration if duration > 0 else 0.0)
+
+    def _route_command(self, leader_serial: str, command: object) -> None:
+        if not isinstance(command, (PointerCommand, SwipeCommand, NavigationCommand)):
+            return
+        leader_session = self._sessions.get(leader_serial)
+        if leader_session is None:
+            return
+        leader_session.send(command)
+        selected = self._wall.selected_group_serials()
+        leader_health = self._health.get(leader_serial)
+        if leader_serial not in selected or leader_health is None:
+            return
+        leader_alias = self._wall.card_for(leader_serial).alias_label.text()
+        leader = GroupMemberState(leader_alias, leader_health)
+        followers: list[GroupMemberState] = []
+        sinks: dict[str, ScreenSessionController] = {}
+        for serial in selected:
+            if serial == leader_serial or serial not in self._health:
+                continue
+            alias = self._wall.card_for(serial).alias_label.text()
+            followers.append(GroupMemberState(alias, self._health[serial]))
+            session = self._sessions.get(serial)
+            if session is not None:
+                sinks[alias] = session
+        decision = decide_group_targets(leader, followers)
+        GroupBroadcaster(sinks).broadcast(decision.eligible, command)

@@ -1,7 +1,7 @@
 import time
 from collections.abc import Callable
 
-from PySide6.QtCore import QMetaObject, QObject, Qt, QThread, QTimer, Signal, Slot
+from PySide6.QtCore import QEventLoop, QObject, QThread, QTimer, Signal, Slot
 
 from toksobot.screens.models import DeviceCommand
 from toksobot.screens.protocols import ScreenTransport
@@ -12,6 +12,7 @@ class ScreenPollWorker(QObject):
     failed = Signal(str)
     command_completed = Signal()
     command_failed = Signal(str)
+    shutdown_completed = Signal()
 
     def __init__(
         self,
@@ -75,11 +76,13 @@ class ScreenPollWorker(QObject):
     @Slot()
     def shutdown(self) -> None:
         if self._closed:
+            self.shutdown_completed.emit()
             return
         self._closed = True
         if self._timer is not None:
             self._timer.stop()
         self._transport.close()
+        self.shutdown_completed.emit()
 
 
 class ScreenSessionController(QObject):
@@ -130,10 +133,10 @@ class ScreenSessionController(QObject):
             return
         self._shutting_down = True
         if self._thread.isRunning():
-            QMetaObject.invokeMethod(
-                self._worker,
-                b"shutdown",
-                Qt.ConnectionType.BlockingQueuedConnection,
-            )
+            wait_loop = QEventLoop()
+            self._worker.shutdown_completed.connect(wait_loop.quit)
+            self.request_shutdown.emit()
+            wait_loop.exec()
+            self._worker.shutdown_completed.disconnect(wait_loop.quit)
             self._thread.quit()
             self._thread.wait()

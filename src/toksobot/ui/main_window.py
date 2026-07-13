@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPushButton,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -24,6 +25,7 @@ from toksobot.ui.components import (
     ThemeCard,
     Toast,
 )
+from toksobot.ui.control_wall import ControlWall
 from toksobot.ui.theme_store import ThemeStore
 from toksobot.ui.themes import DEFAULT_THEME, THEMES, ThemeName, build_stylesheet
 
@@ -38,6 +40,7 @@ class _SessionThemeStore:
 
 class MainWindow(QMainWindow):
     connect_wifi_requested = Signal(str)
+    devices_changed = Signal(list)
 
     _PAGE_META = {
         "dashboard": ("Dashboard", "Automation command center"),
@@ -274,9 +277,21 @@ class MainWindow(QMainWindow):
         connection_layout.addWidget(self.status_label)
         layout.addWidget(connection_card)
 
-        table_card = QFrame()
-        table_card.setObjectName("tableCard")
-        table_layout = QVBoxLayout(table_card)
+        mode_row = QHBoxLayout()
+        self.fleet_table_button = QPushButton("Fleet Table")
+        self.control_wall_button = QPushButton("Control Wall")
+        self.fleet_table_button.setCheckable(True)
+        self.control_wall_button.setCheckable(True)
+        self.fleet_table_button.setChecked(True)
+        mode_row.addWidget(self.fleet_table_button)
+        mode_row.addWidget(self.control_wall_button)
+        mode_row.addStretch()
+        layout.addLayout(mode_row)
+
+        self.devices_stack = QStackedWidget()
+        self.fleet_table_panel = QFrame()
+        self.fleet_table_panel.setObjectName("tableCard")
+        table_layout = QVBoxLayout(self.fleet_table_panel)
         table_layout.setContentsMargins(1, 1, 1, 1)
         table_layout.setSpacing(0)
         self.device_table = QTableWidget(0, 4)
@@ -296,8 +311,23 @@ class MainWindow(QMainWindow):
         self.empty_state.hide()
         table_layout.addWidget(self.device_table)
         table_layout.addWidget(self.empty_state)
-        layout.addWidget(table_card, 1)
+        self.control_wall = ControlWall()
+        self.devices_stack.addWidget(self.fleet_table_panel)
+        self.devices_stack.addWidget(self.control_wall)
+        self.fleet_table_button.clicked.connect(self._show_fleet_table)
+        self.control_wall_button.clicked.connect(self._show_control_wall)
+        layout.addWidget(self.devices_stack, 1)
         return page
+
+    def _show_fleet_table(self) -> None:
+        self.devices_stack.setCurrentWidget(self.fleet_table_panel)
+        self.fleet_table_button.setChecked(True)
+        self.control_wall_button.setChecked(False)
+
+    def _show_control_wall(self) -> None:
+        self.devices_stack.setCurrentWidget(self.control_wall)
+        self.fleet_table_button.setChecked(False)
+        self.control_wall_button.setChecked(True)
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()
@@ -422,6 +452,8 @@ class MainWindow(QMainWindow):
             self.device_table.show()
         else:
             self._show_empty_state("No Android devices detected", "neutral")
+        self.control_wall.set_devices(devices)
+        self.devices_changed.emit(devices)
 
     def show_discovery_error(self, message: str) -> None:
         self.device_table.setRowCount(0)
@@ -432,6 +464,8 @@ class MainWindow(QMainWindow):
         self._set_status(rendered, "error")
         self._show_empty_state("Device discovery failed", "error")
         self.toast.show_message(rendered, "error")
+        self.control_wall.set_devices([])
+        self.devices_changed.emit([])
 
     def show_wifi_error(self, message: str) -> None:
         rendered = f"Wi-Fi connection failed: {message}"

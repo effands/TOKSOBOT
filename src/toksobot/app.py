@@ -7,6 +7,8 @@ from PySide6.QtWidgets import QApplication
 
 from toksobot.devices.adb_client import AdbClient
 from toksobot.devices.service import DeviceService
+from toksobot.screens.adb_transport import AdbScreenTransport
+from toksobot.ui.control_wall import ScreenFleetController
 from toksobot.ui.device_worker import DevicePollWorker, DiscoveryService
 from toksobot.ui.main_window import MainWindow
 from toksobot.ui.theme_store import QSettingsThemeStore
@@ -18,11 +20,17 @@ class DeviceController(QObject):
     request_poll = Signal()
     request_wifi = Signal(str)
 
-    def __init__(self, window: MainWindow, service: DiscoveryService) -> None:
+    def __init__(
+        self,
+        window: MainWindow,
+        service: DiscoveryService,
+        screen_fleet: ScreenFleetController | None = None,
+    ) -> None:
         super().__init__()
         self._window = window
         self._shutting_down = False
         self._wifi_in_flight = False
+        self._screen_fleet = screen_fleet
         self._thread = QThread()
         self._worker = DevicePollWorker(service)
         self._worker.moveToThread(self._thread)
@@ -69,6 +77,8 @@ class DeviceController(QObject):
                 self._thread.wait()
             return
         self._shutting_down = True
+        if self._screen_fleet is not None:
+            self._screen_fleet.shutdown()
         self._window.connect_wifi_requested.disconnect(self.connect_wifi)
         self.request_poll.disconnect(self._worker.poll_once)
         self.request_wifi.disconnect(self._worker.connect_wifi)
@@ -80,7 +90,13 @@ class DeviceController(QObject):
 def build_window() -> tuple[MainWindow, DeviceController]:
     settings = QSettings("TOKSO BOT", "TOKSO BOT")
     window = MainWindow(QSettingsThemeStore(settings))
-    controller = DeviceController(window, DeviceService(AdbClient()))
+    adb = AdbClient()
+    screen_fleet = ScreenFleetController(
+        window.control_wall,
+        transport_factory=lambda device: AdbScreenTransport(device.serial, adb),
+    )
+    window.devices_changed.connect(screen_fleet.set_devices)
+    controller = DeviceController(window, DeviceService(adb), screen_fleet)
     return window, controller
 
 
