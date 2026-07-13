@@ -38,6 +38,26 @@ The Workflows page uses three resizable regions:
 The existing Quick Workflow remains available as a starter template until the editor can express
 and run the same sequence.
 
+### Reference-derived UX contract
+
+The approved competitive references clarify the authoring density and interaction model. TOKSO BOT
+uses the same useful product patterns without copying branding, exact colors, or proprietary labels:
+
+- a full-workspace editor rather than a small settings card;
+- a compact metadata header for title, country, visibility, data source, package, and description;
+- a searchable action palette grouped by Basic, Writing, Clipboard, Media, Logic, Product, and
+  Platform categories;
+- colored action chips that insert typed steps, but only for actions backed by a schema and handler;
+- visible insertion slots between step cards, drag reorder, duplicate, disable, and delete;
+- expanded property cards for the selected step with required/optional failure behavior;
+- selector alternatives expressed as ordered IF/ELSE candidates rather than one brittle selector;
+- a sticky bottom action bar containing Record/Stop, Inspector, Cancel, and Save Workflow;
+- dense spacing suitable for long workflows without hiding field labels or execution state.
+
+The Automation Runner shown in the references is a separate workspace. It consumes saved workflow
+versions and displays product queue, per-device progress, structured logs, selected devices, and a
+single start/stop control. It is not embedded into the authoring editor.
+
 ## Recorded Step Types
 
 The first authoring milestone supports:
@@ -152,3 +172,18 @@ on the same connected phone without writing code.
 
 Those features build on the recorded-step format but are not claimed by the first recorder
 milestone.
+
+## Delivery decomposition
+
+To keep each release usable, delivery is split into independent plans:
+
+1. **Workflow Authoring Editor:** metadata, searchable real-action palette, recorder, timeline,
+   inspector fallback, local draft recovery, save, and single-device replay of core actions.
+2. **Affiliate Action Packs:** gallery selection, caption, product attachment, cover, posting,
+   Flow generation, Kalodata ingestion, and TikTok account switching.
+3. **Automation Runner:** product queue, device assignment, per-device logs/progress, retry controls,
+   loop scheduling, and multi-device/group execution.
+
+The first plan must produce the reference acceptance workflow—open TikTok, tap Create, and open the
+Gallery—from recorded and editable steps. Later plans may add palette categories only when their
+actions have executable handlers.
