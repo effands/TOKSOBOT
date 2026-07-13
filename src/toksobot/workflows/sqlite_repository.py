@@ -166,7 +166,9 @@ def _node_from_data(value: object) -> WorkflowNode:
     raise ValueError(f"unknown node type: {tag!r}")
 
 
-def _definition_from_json(raw: str) -> WorkflowDefinition:
+def _definition_from_json(
+    raw: str, expected_workflow_id: str, expected_version: int
+) -> WorkflowDefinition:
     try:
         data = _exact(
             json.loads(raw),
@@ -175,7 +177,7 @@ def _definition_from_json(raw: str) -> WorkflowDefinition:
         )
         if not isinstance(data["nodes"], dict):
             raise ValueError("invalid nodes payload")
-        return WorkflowDefinition(
+        definition = WorkflowDefinition(
             workflow_id=data["workflow_id"],
             name=data["name"],
             version=data["version"],
@@ -186,6 +188,12 @@ def _definition_from_json(raw: str) -> WorkflowDefinition:
         )
     except (json.JSONDecodeError, TypeError, KeyError) as error:
         raise ValueError("invalid workflow definition payload") from error
+    if (
+        definition.workflow_id != expected_workflow_id
+        or definition.version != expected_version
+    ):
+        raise ValueError("workflow definition identity mismatch")
+    return definition
 
 
 class SQLiteWorkflowRepository:
@@ -229,13 +237,13 @@ class SQLiteWorkflowRepository:
             raise ValueError("version must be a positive integer")
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT definition_json FROM workflow_definitions "
+                "SELECT workflow_id,version,definition_json FROM workflow_definitions "
                 "WHERE workflow_id=? AND version=?",
                 (workflow_id, version),
             ).fetchone()
         if row is None:
             raise KeyError((workflow_id, version))
-        return _definition_from_json(row[0])
+        return _definition_from_json(row[2], row[0], row[1])
 
     def create_run(
         self,
@@ -319,7 +327,7 @@ class SQLiteWorkflowRepository:
             ).fetchone()
             if definition_row is None:
                 raise KeyError((row[0], row[1]))
-            definition = _definition_from_json(definition_row[0])
+            definition = _definition_from_json(definition_row[0], row[0], row[1])
             if current_node not in definition.nodes:
                 raise ValueError("current_node does not exist in workflow definition")
             try:

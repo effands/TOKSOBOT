@@ -238,8 +238,16 @@ two repository instances. No workflow runner or control execution was added.
 
 Fresh verification before handoff:
 
-- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `9 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `208 passed`.
+- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `11 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `210 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 18 source files`.
 - `git diff --check` - exit code 0.
+
+### Task 5 persisted-identity review
+
+A focused RED run produced two expected failures after directly corrupting the embedded workflow ID
+or version while leaving the SQLite primary key unchanged. Definition deserialization now requires
+the embedded identity to match the selected row identity, preventing direct reads and pinned
+checkpoint loading from being redirected by corrupt JSON. The focused and full results above were
+refreshed after this review fix.

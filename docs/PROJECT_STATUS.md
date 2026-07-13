@@ -150,6 +150,11 @@ queued, and checkpoint by merging supplied variables into existing durable varia
 AUTOINCREMENT order and immutable payloads across repository reopen. This task does not implement or
 claim workflow runner, action execution, pause/resume control flow, or device automation behavior.
 
-Fresh Task 5 verification passed with `9 passed` in the focused persistence suite and `208 passed`
+Fresh Task 5 verification passed with `11 passed` in the focused persistence suite and `210 passed`
 in the complete offscreen suite. Ruff reported `All checks passed!`, mypy reported no issues in 18
 source files, and `git diff --check` exited 0.
+
+A persistence review added row/payload identity enforcement: decoded workflow IDs and versions must
+exactly match their SQLite primary-key row. Corrupt embedded identities now fail with a stable
+`workflow definition identity mismatch` error in both direct definition retrieval and pinned
+checkpoint definition loading.

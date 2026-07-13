@@ -180,6 +180,33 @@ def test_corrupt_or_unknown_serialized_definition_is_rejected(tmp_path: Path) ->
         repository.get_definition("wf-1", 1)
 
 
+@pytest.mark.parametrize(
+    ("field", "corrupt_value"),
+    [("workflow_id", "redirected"), ("version", 2)],
+)
+def test_definition_json_identity_must_match_its_row_key(
+    tmp_path: Path, field: str, corrupt_value: object
+) -> None:
+    path = tmp_path / "workflow.db"
+    repository = SQLiteWorkflowRepository(path)
+    repository.save_definition(example_workflow())
+    with sqlite3.connect(path) as connection:
+        raw = connection.execute(
+            "SELECT definition_json FROM workflow_definitions "
+            "WHERE workflow_id='wf-1' AND version=1"
+        ).fetchone()[0]
+        payload = json.loads(raw)
+        payload[field] = corrupt_value
+        connection.execute(
+            "UPDATE workflow_definitions SET definition_json=? "
+            "WHERE workflow_id='wf-1' AND version=1",
+            (json.dumps(payload),),
+        )
+
+    with pytest.raises(ValueError, match="workflow definition identity mismatch"):
+        repository.get_definition("wf-1", 1)
+
+
 def test_two_instances_append_without_event_loss(tmp_path: Path) -> None:
     path = tmp_path / "workflow.db"
     first = SQLiteWorkflowRepository(path)
