@@ -5,7 +5,9 @@ either control node moves the run to review instead of guessing a route.
 """
 
 import asyncio
+import math
 import re
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from types import MappingProxyType
@@ -44,10 +46,12 @@ class WorkflowRunner:
         registry: ActionRegistry,
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self._repository = repository
         self._registry = registry
         self._sleep = sleep
+        self._clock = clock
 
     async def resume(self, run_id: str) -> WorkflowRun:
         run = self._repository.get_run(run_id)
@@ -85,7 +89,7 @@ class WorkflowRunner:
 
     async def _execute_action(self, run: WorkflowRun, node: ActionNode) -> WorkflowRun:
         while True:
-            attempts_used, in_flight = _action_state(run, node.id)
+            attempts_used, in_flight, retry_not_before = _action_state(run, node.id)
             if in_flight is not None:
                 return self._transition(
                     run,
@@ -93,6 +97,20 @@ class WorkflowRunner:
                     "action.claim_uncertain",
                     {"node": node.id, "attempt": attempts_used, "claim_id": in_flight},
                 )
+            if retry_not_before is not None:
+                remaining = max(0.0, retry_not_before - self._clock())
+                if remaining > 0:
+                    try:
+                        await self._sleep(remaining)
+                    except asyncio.CancelledError:
+                        with suppress(Exception):
+                            self._transition(
+                                run,
+                                RunStatus.WAITING,
+                                "run.interrupted",
+                                {"node": node.id},
+                            )
+                        raise
             if attempts_used >= node.retry.max_attempts:
                 return self._transition(
                     run,
@@ -132,12 +150,13 @@ class WorkflowRunner:
                 if not isinstance(result, ActionResult):
                     raise _InvalidActionResult
             except asyncio.CancelledError:
-                self._transition(
-                    run,
-                    RunStatus.NEEDS_REVIEW,
-                    "action.claim_uncertain",
-                    {"node": node.id, "attempt": attempt, "claim_id": claim_id},
-                )
+                with suppress(Exception):
+                    self._transition(
+                        run,
+                        RunStatus.NEEDS_REVIEW,
+                        "action.claim_uncertain",
+                        {"node": node.id, "attempt": attempt, "claim_id": claim_id},
+                    )
                 raise
             except Exception as error:
                 status = (
@@ -145,6 +164,15 @@ class WorkflowRunner:
                     if attempt >= node.retry.max_attempts
                     else RunStatus.RUNNING
                 )
+                retry_not_before = None
+                if status is RunStatus.RUNNING:
+                    delay = (
+                        node.retry.delay_seconds
+                        * node.retry.backoff_multiplier ** (attempt - 1)
+                    )
+                    retry_not_before = self._clock() + delay
+                    if not math.isfinite(retry_not_before):
+                        raise ValueError("retry deadline must be finite") from None
                 run = self._transition(
                     run,
                     status,
@@ -155,21 +183,12 @@ class WorkflowRunner:
                         "error_type": _error_type(error),
                         "message": _error_message(error),
                     },
-                    variables=_action_variables(run, node.id, attempt, None),
+                    variables=_action_variables(
+                        run, node.id, attempt, None, retry_not_before=retry_not_before
+                    ),
                 )
                 if status is RunStatus.FAILED:
                     return run
-                delay = node.retry.delay_seconds * node.retry.backoff_multiplier ** (attempt - 1)
-                try:
-                    await self._sleep(delay)
-                except asyncio.CancelledError:
-                    self._transition(
-                        run,
-                        RunStatus.WAITING,
-                        "run.interrupted",
-                        {"node": node.id},
-                    )
-                    raise
                 continue
 
             completed_variables: dict[str, JsonValue] = dict(result.outputs)
@@ -223,7 +242,7 @@ def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonV
     return MappingProxyType({key: freeze_json(value) for key, value in values.items()})
 
 
-def _action_state(run: WorkflowRun, node_id: str) -> tuple[int, str | None]:
+def _action_state(run: WorkflowRun, node_id: str) -> tuple[int, str | None, float | None]:
     engine = run.variables.get("_engine", {})
     if not isinstance(engine, Mapping):
         raise ValueError("invalid durable engine state")
@@ -239,11 +258,25 @@ def _action_state(run: WorkflowRun, node_id: str) -> tuple[int, str | None]:
     claim = state.get("in_flight")
     if claim is not None and (not isinstance(claim, str) or not claim):
         raise ValueError("invalid durable action claim")
-    return attempts, claim
+    deadline_value = state.get("retry_not_before")
+    if deadline_value is None:
+        deadline = None
+    elif isinstance(deadline_value, bool) or not isinstance(deadline_value, (int, float)):
+        raise ValueError("invalid durable retry deadline")
+    else:
+        deadline = float(deadline_value)
+        if not math.isfinite(deadline):
+            raise ValueError("invalid durable retry deadline")
+    return attempts, claim, deadline
 
 
 def _action_variables(
-    run: WorkflowRun, node_id: str, attempts: int, claim_id: str | None
+    run: WorkflowRun,
+    node_id: str,
+    attempts: int,
+    claim_id: str | None,
+    *,
+    retry_not_before: float | None = None,
 ) -> Mapping[str, JsonValue]:
     engine_value = run.variables.get("_engine", {})
     engine = dict(engine_value) if isinstance(engine_value, Mapping) else {}
@@ -252,6 +285,8 @@ def _action_variables(
     state: dict[str, JsonValue] = {"attempts_used": attempts}
     if claim_id is not None:
         state["in_flight"] = claim_id
+    if retry_not_before is not None:
+        state["retry_not_before"] = retry_not_before
     actions[node_id] = state
     engine["actions"] = actions
     return {"_engine": engine}

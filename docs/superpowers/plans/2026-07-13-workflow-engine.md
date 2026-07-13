@@ -882,9 +882,11 @@ Expected: collection fails because `WorkflowRunner` is missing.
    `NEEDS_REVIEW` with `action.claim_uncertain`.
 5. Resolve the handler and call it inside `asyncio.timeout(node.timeout_seconds)` only after the
    claim transaction succeeds.
-6. Retry against the durable attempt count up to `max_attempts`; sleep
-   `delay_seconds * backoff_multiplier ** (attempt - 1)` between attempts.
-7. Append `action.failed` for every failed attempt with node, durable attempt, exception class, and sanitized message; clear `in_flight` while retaining `attempts_used`.
+6. Retry against the durable attempt count up to `max_attempts`. A nonfinal failed attempt stores a
+   finite epoch `retry_not_before = clock() + delay_seconds * backoff_multiplier ** (attempt - 1)`.
+   Before the next claim, sleep once for `max(0, retry_not_before - clock())`; an elapsed deadline
+   performs no sleep.
+7. Append `action.failed` for every failed attempt with node, durable attempt, exception class, and sanitized message; clear `in_flight` while retaining `attempts_used` and any pending retry deadline.
 8. On success, merge outputs, mark the completed node state without `in_flight`, and checkpoint the next node together with the `action.completed`
    evidence event through `transition_with_event()` using the run's current revision. The runner
    must not split a material state mutation across legacy mutation and `append_event()` calls.
@@ -900,7 +902,8 @@ exception text, tracebacks, or context/input representations; error type labels 
 short ASCII alphanumeric/underscore names. External cancellation atomically transitions the current action to `WAITING` with
 `run.interrupted` when cancellation occurs during claim-free retry backoff. Cancellation during an
 in-flight handler atomically enters `NEEDS_REVIEW` with `action.claim_uncertain`, retains the claim,
-and re-raises `CancelledError`.
+and re-raises `CancelledError`. Both cancellation cleanup transitions are best-effort: repository
+errors are suppressed only while recording cancellation and never replace the original cancellation.
 
 Task 6 does not execute `ConditionNode` or `LoopNode`. Encountering either atomically moves the run
 to `NEEDS_REVIEW` with `node.unsupported`; Task 7 owns their execution and broader resume policy.

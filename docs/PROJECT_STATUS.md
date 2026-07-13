@@ -196,6 +196,11 @@ opaque UUID claim. A second runner or resumed run that observes an in-flight cla
 handler call and enters `NEEDS_REVIEW` with `action.claim_uncertain`. Retry budgets therefore survive
 process interruption and cannot reset on resume.
 
+Nonfinal failures also persist a finite `retry_not_before` epoch in the same action state. The next
+attempt, including after process restart or cancelled backoff, waits only the remaining duration
+before claiming; elapsed deadlines do not sleep. The wall clock and async sleep are injectable for
+deterministic tests.
+
 Queued runs emit `run.started`; waiting runs emit `run.resumed`; an already-running snapshot
 continues at its durable current node. Each failed attempt emits one atomic `action.failed`; the
 final failed attempt also sets `FAILED`, without a redundant `run.failed`. Successful attempts emit
@@ -208,6 +213,8 @@ categories and never contain raw exception text, tracebacks, or input/context re
 error type labels are short sanitized identifiers. Cancellation during claim-free backoff records
 `WAITING`/`run.interrupted`; cancellation during an in-flight handler records
 `NEEDS_REVIEW`/`action.claim_uncertain`. Both always propagate `CancelledError`.
+Repository failures or concurrent-update races during these best-effort cancellation records are
+suppressed so they cannot replace the original cancellation.
 
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is

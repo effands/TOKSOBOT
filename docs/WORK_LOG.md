@@ -311,6 +311,28 @@ Fresh final verification:
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 
+Fresh cancellation/backoff hardening verification:
+
+- `python -m pytest tests/workflows/test_runner_actions.py -q` - `20 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `252 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+### Task 6 cancellation-race and durable-backoff hardening
+
+The RED cycle proved two cancellation replacement bugs: a competing runner's review transition
+caused `ConcurrentRunUpdate` to escape instead of the original handler cancellation, and a simulated
+repository outage during `run.interrupted` recording similarly replaced backoff cancellation.
+Deadline tests also required the absent injectable wall clock and durable retry timing state.
+
+Cancellation recording is now best-effort in both paths: repository exceptions are suppressed only
+during cleanup and the original `CancelledError` is always re-raised. Nonfinal failure atomically
+stores a finite epoch `retry_not_before` beside `attempts_used`, without publishing it in the event.
+The centralized top-of-attempt wait sleeps once for the positive remaining duration before a new
+claim; elapsed deadlines skip sleep. Cancellation leaves the deadline intact, so repeated resume or
+process restart cannot bypass or restart the configured delay.
+
 ### Task 6 exclusive claims and durable retry budgets
 
 A P1 durability RED cycle showed five focused failures plus a deterministic two-runner hang: action
