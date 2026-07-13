@@ -84,32 +84,38 @@ def validate_workflow(workflow: WorkflowDefinition) -> None:
         claimed_body_nodes.update(body_nodes)
 
     if not errors:
-        visiting: set[str] = set()
-        visited: dict[str, bool] = {}
+        states: dict[str, int] = {}
         cycle_nodes: set[str] = set()
-
-        def reaches_end(node_id: str) -> bool:
-            if node_id in visiting:
+        entry_reaches_end = False
+        stack = [(workflow.entry_node, False)]
+        while stack:
+            node_id, exiting = stack.pop()
+            if exiting:
+                states[node_id] = 2
+                continue
+            state = states.get(node_id, 0)
+            if state == 1:
                 cycle_nodes.add(node_id)
-                return False
-            if node_id in visited:
-                return visited[node_id]
+                continue
+            if state == 2:
+                continue
+            states[node_id] = 1
             node = workflow.nodes[node_id]
             if isinstance(node, EndNode):
-                visited[node_id] = True
-                return True
+                entry_reaches_end = True
+                states[node_id] = 2
+                continue
             if node_id in claimed_body_nodes:
-                visited[node_id] = False
-                return False
-            visiting.add(node_id)
+                states[node_id] = 2
+                continue
             routes = (node.next_node,) if isinstance(node, LoopNode) else _routes(node)
-            route_results = [reaches_end(target) for target in routes]
-            result = any(route_results)
-            visiting.remove(node_id)
-            visited[node_id] = result
-            return result
+            stack.append((node_id, True))
+            for target in reversed(routes):
+                if states.get(target) == 1:
+                    cycle_nodes.add(target)
+                elif states.get(target, 0) == 0:
+                    stack.append((target, False))
 
-        entry_reaches_end = reaches_end(workflow.entry_node)
         for node_id in sorted(cycle_nodes):
             errors.append(f"workflow entry path contains a control-flow cycle at node '{node_id}'")
         if not entry_reaches_end:

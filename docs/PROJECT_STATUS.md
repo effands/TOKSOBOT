@@ -25,6 +25,8 @@ Final quality-review hardening rejects reachable unbounded control cycles, prote
 `_engine` prefix at run creation and action-context projection, explicitly closes SQLite handles on
 all paths, and converts retry-schedule overflow into a privacy-safe durable failure with no in-flight
 claim left behind.
+New runs are also constrained to the pinned template entry node, and control validation is iterative
+for deep generated graphs.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 

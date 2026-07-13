@@ -97,6 +97,29 @@ def test_create_run_rejects_reserved_engine_variable_prefix(
         repository.create_run("run", "wf-1", 1, "start", {reserved_key: "forged"})
 
 
+def test_create_run_must_start_at_definition_entry_node(tmp_path: Path) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    workflow = WorkflowDefinition(
+        workflow_id="entry-only",
+        name="Entry only",
+        version=1,
+        entry_node="end",
+        nodes={
+            "end": EndNode(id="end"),
+            "spin": ConditionNode(
+                id="spin",
+                condition=Condition("approved", "equals", True),
+                when_true="spin",
+                when_false="spin",
+            ),
+        },
+    )
+    repository.save_definition(workflow)
+
+    with pytest.raises(ValueError, match="entry node"):
+        repository.create_run("run", "entry-only", 1, "spin", {"approved": True})
+
+
 @pytest.mark.parametrize("bad_path", ["bad..path", "bad\\q", "bad\\"])
 def test_save_preflights_paths_before_inserting(tmp_path: Path, bad_path: str) -> None:
     repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")

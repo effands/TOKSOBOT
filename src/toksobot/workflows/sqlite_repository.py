@@ -452,8 +452,10 @@ class SQLiteWorkflowRepository:
         _text(run_id, "run_id")
         definition = self.get_definition(workflow_id, workflow_version)
         _text(current_node, "current_node")
-        if current_node not in definition.nodes:
-            raise ValueError("current_node does not exist in workflow definition")
+        if current_node != definition.entry_node:
+            raise ValueError(
+                "current_node must be the definition entry node for a new workflow run"
+            )
         frozen = _initial_variables(variables)
         try:
             with self._connection() as connection:

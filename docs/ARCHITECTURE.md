@@ -55,6 +55,9 @@ Reachable top-level control-flow cycles are rejected; only validated bounded loo
 back to their controller. Initial user variables reject every `_engine`-prefixed key, action contexts
 filter the same prefix defensively, invalid retry deadlines fail durably while clearing the claim,
 and every SQLite operation explicitly closes its connection after commit or rollback.
+New queued runs must start at their pinned definition's entry node, preventing callers from jumping
+into unrelated unreachable graph fragments. Control-graph validation uses iterative traversal so
+large generated templates do not depend on Python's recursion limit.
 
 ## Device modules and boundaries
 

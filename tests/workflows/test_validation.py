@@ -152,3 +152,25 @@ def test_reachable_condition_self_cycle_is_rejected() -> None:
 
     expected = "workflow entry path contains a control-flow cycle at node 'check'"
     assert expected in caught.value.errors
+
+
+def test_deep_acyclic_workflow_validates_without_recursion_error() -> None:
+    length = 1_100
+    nodes = {
+        f"step-{index}": ActionNode(
+            id=f"step-{index}",
+            action_type="test.noop",
+            next_node=f"step-{index + 1}" if index + 1 < length else "end",
+        )
+        for index in range(length)
+    }
+    nodes["end"] = EndNode(id="end")
+    workflow = WorkflowDefinition(
+        workflow_id="deep",
+        name="Deep",
+        version=1,
+        entry_node="step-0",
+        nodes=nodes,
+    )
+
+    validate_workflow(workflow)

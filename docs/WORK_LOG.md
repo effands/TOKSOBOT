@@ -478,3 +478,18 @@ Fresh post-hardening verification:
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 - `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
+
+The first hardening re-review found that an otherwise unreachable cycle could still be selected via
+the public `create_run(current_node=...)` argument, and that recursive validation could exceed
+Python's recursion limit on a long acyclic template. New runs now require `current_node` to equal the
+pinned definition entry, closing that bypass without forbidding unrelated unreachable catalog
+fragments. Iterative depth-first validation replaces recursion and is covered by a 1,100-action
+acyclic regression.
+
+Fresh second-re-review verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `285 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
