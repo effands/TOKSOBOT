@@ -61,3 +61,8 @@ The documentation-start change followed a focused RED/GREEN cycle: the new proje
 first failed because the status still named the old feature branch, then all 6 documentation tests
 passed after the handoff was corrected. Fresh gate results were `54 passed`, `All checks passed!`,
 `Success: no issues found in 11 source files`, and exit code 0 from `git diff --check`.
+
+A follow-up quality review identified that a single `Branch: main` label could misrepresent the
+active feature worktree. A focused contract now distinguishes the integrated `main` baseline from
+the active `feature/workflow-engine` branch and verifies the completed/current plan roles in
+`AGENTS.md`. No workflow-engine implementation is claimed by this correction.

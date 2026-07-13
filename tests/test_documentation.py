@@ -51,9 +51,12 @@ def test_readme_relative_markdown_links_exist() -> None:
 
 def test_agents_contains_required_handoff_and_safety_rules() -> None:
     content = (PROJECT_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    foundation_plan = "docs/superpowers/plans/2026-07-13-foundation-device-fleet.md"
+    workflow_plan = "docs/superpowers/plans/2026-07-13-workflow-engine.md"
     required_content = (
         "docs/superpowers/specs/2026-07-13-tokso-bot-design.md",
-        "docs/superpowers/plans/2026-07-13-foundation-device-fleet.md",
+        foundation_plan,
+        workflow_plan,
         "docs/PROJECT_STATUS.md",
         "docs/WORK_LOG.md",
         "test-driven development",
@@ -71,13 +74,19 @@ def test_agents_contains_required_handoff_and_safety_rules() -> None:
 
     for expected in required_content:
         assert expected in content, expected
+    assert content.index(foundation_plan) < content.index(workflow_plan)
+    assert f"`{foundation_plan}` (completed milestone 1 plan)" in content
+    assert f"`{workflow_plan}` (current milestone 2 plan)" in content
 
 
-def test_project_status_describes_integrated_main_branch() -> None:
+def test_project_status_distinguishes_integrated_baseline_from_active_branch() -> None:
     content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
 
-    assert "Branch: `main`" in content
+    assert "Integrated baseline: `main` at `fb4f7e8`" in content
+    assert "includes milestone 1 commit `9c0e8be`" in content
     assert "pushed to `origin/main`" in content
+    assert "Active branch/worktree: `feature/workflow-engine`" in content
+    assert "Branch: `main`" not in content
     assert "merge and push are pending" not in content
 
 

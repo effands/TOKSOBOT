@@ -2,12 +2,11 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
-Branch: `main`
+Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
+The integrated remote baseline is distinct from the active worktree below.
 
-Milestone 1 is integrated at commit `9c0e8be` on `main` and pushed to `origin/main`.
-
-Milestone 2 planning and documentation setup now occur in the isolated
-`feature/workflow-engine` worktree. Workflow-engine features are planned but are not yet implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 planning and documentation setup
+occur here. Workflow-engine features are planned but are not yet implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
