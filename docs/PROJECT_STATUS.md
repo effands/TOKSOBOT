@@ -75,10 +75,10 @@ Ruff, mypy, and working-tree diff-check commands. Fresh results were `54 passed`
 No documentation-scope blocker is known. Hardware availability, authorization, and network ADB
 configuration remain operator/environment dependencies.
 
-The current planned milestone is the framework-independent workflow engine described in
-`docs/superpowers/plans/2026-07-13-workflow-engine.md`: versioned definitions, typed actions,
-sequencing/control flow, retry and timeout policy, checkpoints, evidence, and tests. Implementation
-will occur behind protocols before any TikTok-specific workflow is claimed.
+Milestone 2 is complete. Milestone 3 will cover the Android inspector/selector/recorder boundary,
+including selector strategies and screenshot replay, and awaits its own approved implementation
+plan. No Android, TikTok, or Google Flow automation should be claimed before that plan is approved
+and implemented behind the existing device and workflow protocols.
 
 Task 2 verification on 2026-07-13 used the offscreen Qt platform. After quality-review hardening,
 the focused workflow-model suite passed with `72 passed`; the complete suite passed with

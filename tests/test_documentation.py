@@ -107,6 +107,17 @@ def test_project_status_names_completed_workflow_engine_scope() -> None:
     assert "Task 8 verifies" in normalized_state
 
 
+def test_project_status_points_next_ai_to_milestone_three() -> None:
+    content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
+    next_milestone = content.split("## Blockers and next milestone", maxsplit=1)[1]
+
+    assert "Milestone 2 is complete" in next_milestone
+    assert "Milestone 3" in next_milestone
+    assert "Android inspector/selector/recorder" in next_milestone
+    assert "awaits its own approved implementation plan" in next_milestone
+    assert "The current planned milestone is the framework-independent workflow engine" not in content
+
+
 def test_workflow_handoff_documents_schema_and_limitations() -> None:
     documents = "\n".join(
         (PROJECT_ROOT / path).read_text(encoding="utf-8")
