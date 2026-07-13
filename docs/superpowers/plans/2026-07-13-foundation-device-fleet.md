@@ -48,6 +48,7 @@ Each later milestone receives its own reviewed implementation plan after the pre
 ### Task 1: Establish the Python Package and Quality Gates
 
 **Files:**
+- Create: `README.md`
 - Create: `pyproject.toml`
 - Create: `src/toksobot/__init__.py`
 - Create: `tests/test_package.py`
@@ -69,7 +70,16 @@ Run: `python -m pytest tests/test_package.py -v`
 
 Expected: collection fails with `ModuleNotFoundError: No module named 'toksobot'`.
 
-- [ ] **Step 3: Add package configuration and version**
+- [ ] **Step 3: Add package configuration, minimal README, and version**
+
+```markdown
+# TOKSO BOT
+
+TOKSO BOT is a Windows/Python project for resilient multi-device Android workflow automation.
+The repository currently establishes the package foundation and development quality gates only.
+
+The project is in foundation development; device and workflow features are not implemented yet.
+```
 
 ```toml
 # pyproject.toml
@@ -983,7 +993,7 @@ git commit -m "feat: connect Android devices over ADB Wi-Fi"
 ### Task 9: Create Durable Handoff Documentation
 
 **Files:**
-- Create: `README.md`
+- Modify: `README.md`
 - Create: `AGENTS.md`
 - Create: `docs/ARCHITECTURE.md`
 - Create: `docs/PROJECT_STATUS.md`
@@ -1019,7 +1029,7 @@ Expected: failure on the first missing document.
 
 - [ ] **Step 3: Write documents with verified milestone content**
 
-`README.md` must contain prerequisites (Windows, Python 3.12, ADB), editable installation, `adb devices -l`, test commands, and `python -m toksobot` launch instructions.
+Expand `README.md` to contain prerequisites (Windows, Python 3.12, ADB), editable installation, `adb devices -l`, test commands, and `python -m toksobot` launch instructions.
 
 `AGENTS.md` must require future workers to read the approved design, current plan, project status, and work log; preserve user changes; use TDD; run tests/Ruff/mypy; update status/work log at handoff; and avoid storing credentials or bypassing CAPTCHA/OTP.
 

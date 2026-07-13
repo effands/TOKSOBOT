@@ -1,0 +1,5 @@
+List of devices attached
+R58M123ABCD            device product:a54x model:SM_A546E device:a54x transport_id:1
+192.168.1.44:5555      device product:generic model:Pixel_7 device:panther transport_id:2
+RF8N999ZZZZ            unauthorized usb:1-2 transport_id:3
+emulator-5554          offline transport_id:4

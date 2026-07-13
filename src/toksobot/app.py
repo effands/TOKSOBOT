@@ -1,0 +1,91 @@
+import sys
+from typing import cast
+
+from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtWidgets import QApplication
+
+from toksobot.devices.adb_client import AdbClient
+from toksobot.devices.service import DeviceService
+from toksobot.ui.device_worker import DevicePollWorker, DiscoveryService
+from toksobot.ui.main_window import MainWindow
+
+
+class DeviceController(QObject):
+    """Own the polling thread and coordinate its worker's Qt-thread lifetime."""
+
+    request_poll = Signal()
+    request_wifi = Signal(str)
+
+    def __init__(self, window: MainWindow, service: DiscoveryService) -> None:
+        super().__init__()
+        self._window = window
+        self._shutting_down = False
+        self._wifi_in_flight = False
+        self._thread = QThread()
+        self._worker = DevicePollWorker(service)
+        self._worker.moveToThread(self._thread)
+        self.request_poll.connect(self._worker.poll_once)
+        self.request_wifi.connect(self._worker.connect_wifi)
+        self._worker.devices_ready.connect(window.set_devices)
+        self._worker.discovery_failed.connect(window.show_discovery_error)
+        self._worker.wifi_failed.connect(window.show_wifi_error)
+        self._worker.connection_succeeded.connect(window.show_connection_success)
+        self._worker.wifi_completed.connect(self._finish_wifi_connect)
+        # Qt destroys the worker in its affinity thread; the controller only retains its wrapper.
+        self._thread.finished.connect(self._worker.deleteLater)
+        window.refresh_button.clicked.connect(self.poll)
+        window.connect_wifi_requested.connect(self.connect_wifi)
+        self._thread.start()
+
+    @property
+    def is_running(self) -> bool:
+        return self._thread.isRunning()
+
+    @Slot()
+    def poll(self) -> None:
+        if not self._shutting_down:
+            self.request_poll.emit()
+
+    @Slot(str)
+    def connect_wifi(self, endpoint: str) -> None:
+        if self._shutting_down or self._wifi_in_flight:
+            return
+        self._wifi_in_flight = True
+        self._window.set_wifi_connecting(True)
+        self.request_wifi.emit(endpoint)
+
+    @Slot()
+    def _finish_wifi_connect(self) -> None:
+        if self._shutting_down:
+            return
+        self._wifi_in_flight = False
+        self._window.set_wifi_connecting(False)
+
+    def shutdown(self) -> None:
+        if self._shutting_down:
+            if self._thread.isRunning():
+                self._thread.wait()
+            return
+        self._shutting_down = True
+        self._window.connect_wifi_requested.disconnect(self.connect_wifi)
+        self.request_poll.disconnect(self._worker.poll_once)
+        self.request_wifi.disconnect(self._worker.connect_wifi)
+        self._thread.requestInterruption()
+        self._thread.quit()
+        self._thread.wait()
+
+
+def build_window() -> tuple[MainWindow, DeviceController]:
+    window = MainWindow()
+    controller = DeviceController(window, DeviceService(AdbClient()))
+    return window, controller
+
+
+def main() -> int:
+    instance = QApplication.instance()
+    application = cast(QApplication, instance) if instance is not None else QApplication(sys.argv)
+    window, controller = build_window()
+    application.aboutToQuit.connect(controller.shutdown)
+    window.show()
+    controller.poll()
+    return application.exec()
