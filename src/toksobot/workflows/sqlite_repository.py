@@ -153,6 +153,7 @@ def _node_to_data(node: WorkflowNode) -> dict[str, object]:
             "items_path": node.items_path,
             "item_name": node.item_name,
             "body_node": node.body_node,
+            "body_exit_node": node.body_exit_node,
             "next_node": node.next_node,
             "max_iterations": node.max_iterations,
         }
@@ -206,7 +207,10 @@ def _node_from_data(value: object) -> WorkflowNode:
     if tag == "loop":
         data = _exact(
             value,
-            {"type", "id", "items_path", "item_name", "body_node", "next_node", "max_iterations"},
+            {
+                "type", "id", "items_path", "item_name", "body_node",
+                "body_exit_node", "next_node", "max_iterations",
+            },
             "loop node",
         )
         data = dict(data)

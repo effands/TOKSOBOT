@@ -342,7 +342,7 @@ async def test_terminal_and_needs_review_runs_are_rejected(tmp_path: Path) -> No
 
 
 @pytest.mark.asyncio
-async def test_control_node_enters_needs_review_without_execution(tmp_path: Path) -> None:
+async def test_condition_node_executes_without_action_invocation(tmp_path: Path) -> None:
     node = ConditionNode(
         id="choose",
         condition=Condition(path="value", operator="exists"),
@@ -354,8 +354,8 @@ async def test_control_node_enters_needs_review_without_execution(tmp_path: Path
     await WorkflowRunner(repository, ActionRegistry()).resume("run")
 
     run = repository.get_run("run")
-    assert run.status is RunStatus.NEEDS_REVIEW
-    assert repository.list_events("run")[-1].event_type == "node.unsupported"
+    assert run.status is RunStatus.COMPLETED
+    assert repository.list_events("run")[-2].event_type == "condition.evaluated"
 
 
 @pytest.mark.asyncio

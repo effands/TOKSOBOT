@@ -167,6 +167,7 @@ class LoopNode:
     items_path: str
     item_name: str
     body_node: str
+    body_exit_node: str
     next_node: str
     max_iterations: int = 1000
 
@@ -175,6 +176,7 @@ class LoopNode:
         _require_nonempty_string(self.items_path, "items_path")
         _require_nonempty_string(self.item_name, "item_name")
         _require_nonempty_string(self.body_node, "body_node")
+        _require_nonempty_string(self.body_exit_node, "body_exit_node")
         _require_nonempty_string(self.next_node, "next_node")
         object.__setattr__(
             self,

@@ -90,16 +90,16 @@ def test_project_status_distinguishes_integrated_baseline_from_active_branch() -
     assert "merge and push are pending" not in content
 
 
-def test_project_status_names_task_six_as_the_current_verified_scope() -> None:
+def test_project_status_names_task_seven_as_the_current_verified_scope() -> None:
     content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
     current_state = content.split("The milestone acceptance gate", maxsplit=1)[0]
     normalized_state = " ".join(current_state.split())
 
-    assert "Milestone 2 Task 6" in normalized_state
-    assert "durable action and end-node execution" in normalized_state
-    assert "Condition and loop execution" in normalized_state
-    assert "step limits remain planned for Task 7" in normalized_state
-    assert "Task 7 adds" not in normalized_state
+    assert "Milestone 2 Task 7" in normalized_state
+    assert "durable condition routing" in normalized_state
+    assert "per-iteration action claims/retry budgets" in normalized_state
+    assert "Nested or overlapping loop bodies remain rejected" in normalized_state
+    assert "Task 7 adds" in normalized_state
 
 
 def test_public_handoff_redacts_observed_device_identity() -> None:

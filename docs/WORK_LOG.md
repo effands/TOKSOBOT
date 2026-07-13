@@ -377,3 +377,24 @@ Fresh privacy-hardening verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
+## 2026-07-13 - Resumable workflow control flow
+
+Task 7 began with focused condition, loop, retry, validation, privacy, and step-limit tests. The RED
+run produced eight expected failures: conditions still entered review and `LoopNode` did not accept
+the required `body_exit_node`. The implementation adds atomic privacy-safe condition events,
+immutable durable loop frames, action-only loop-body validation, per-iteration action-state reset,
+and exact positive step limits. A two-transition step run waits at the already-checkpointed loop
+controller; reopening SQLite and resuming processes three items exactly once. Empty loops complete,
+oversized and invalid sources enter review before action execution, and final body-action failure
+fails the run. Nested and overlapping loop bodies are deliberately rejected; no UI, scheduler, or
+platform automation is claimed.
+
+The first complete gate exposed one stale documentation assertion that still required Task 6 as the
+current scope; its focused contract was updated to Task 7. Fresh final evidence:
+
+- `python -m pytest tests/workflows/test_runner_control_flow.py -q` - `13 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `265 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).

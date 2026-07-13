@@ -931,7 +931,7 @@ git commit -m "feat: execute durable workflow actions"
 - Modify: `src/toksobot/workflows/runner.py`
 - Create: `tests/workflows/test_runner_control_flow.py`
 
-- [ ] **Step 1: Write failing condition and loop tests**
+- [x] **Step 1: Write failing condition and loop tests**
 
 ```python
 # tests/workflows/test_runner_control_flow.py
@@ -1005,7 +1005,7 @@ async def test_loop_processes_each_item_once_and_survives_resume(tmp_path) -> No
     assert run.variables["seen"] == ["p-1", "p-2", "p-3"]
 ```
 
-- [ ] **Step 2: Complete the loop test and verify RED**
+- [x] **Step 2: Complete the loop test and verify RED**
 
 Implement a `RecordingAction` whose outputs append the current item to a durable `seen` list. Use a runner `step_limit=2` test hook that returns the run as `WAITING` after two node transitions; this is a production constructor option used by pause/step mode, not a test-only method. Reopen SQLite, create a new runner without a step limit, resume, and assert `seen == ["p-1", "p-2", "p-3"]` and status `COMPLETED`.
 
@@ -1013,20 +1013,28 @@ Run: `python -m pytest tests/workflows/test_runner_control_flow.py -v`
 
 Expected: tests fail because control-flow routing and `step_limit` are not implemented.
 
-- [ ] **Step 3: Implement durable control-flow frames**
+- [x] **Step 3: Implement durable control-flow frames**
 
 Condition nodes evaluate against variables, then checkpoint the selected target together with
 `condition.evaluated` through the atomic transition API.
 
-Loop state is stored under the reserved variable key `_engine.loops.<node_id>` with `index`, `items`, and `active`. On first entry, resolve and copy the list, rejecting non-lists. Each entry before `len(items)` sets `item_name`, increments/persists the durable index, and routes to `body_node`. When the body routes back to the loop node, the next item is selected. On completion, remove the active loop frame and route to `next_node`. If the copied list exceeds `max_iterations`, transition the run to `NEEDS_REVIEW` with `loop.limit_exceeded` atomically without executing the body.
+Loop state is stored under `_engine.loops.<node_id>` with immutable copied `items`, `index`,
+`next_index`, `active`, and `completed` state. Lists and tuples are accepted; strings, bytes, mappings,
+missing paths, and other non-sequences enter review without exposing values. Completion retains a
+completed merge-only frame and routes to `next_node`. A limit violation atomically enters review
+before the body. Per-iteration entry clears only the validated body action states, so claims and retry
+budgets are independent for each item while non-loop action state remains unchanged.
 
-To make the body return explicit, extend `LoopNode` with `body_exit_node`; validation requires that node and the runner routes it back to the loop controller. Do not infer return edges from arbitrary action routes.
+`LoopNode.body_exit_node` is required in the strict schema-version-1 JSON representation. Validation
+requires an action-only deterministic body chain whose exit routes to the controller; nested and
+overlapping loop bodies are rejected for this milestone. Sequential disjoint loops remain valid.
 
-After each node transition, increment a local transition count. If `step_limit` is reached,
+After each completed node transition, increment a local transition count. Lifecycle events and
+same-node action claims/failures do not count. If `step_limit` is reached,
 transition the current node to `WAITING` with `run.waiting` atomically. Resume continues from that
 durable node without replaying the preceding action.
 
-- [ ] **Step 4: Run control-flow, workflow, and full gates**
+- [x] **Step 4: Run control-flow, workflow, and full gates**
 
 Run: `python -m pytest tests/workflows/test_runner_control_flow.py -v`
 
@@ -1036,7 +1044,7 @@ Run: `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q; python -m ruff chec
 
 Expected: all commands exit 0.
 
-- [ ] **Step 5: Commit control flow**
+- [x] **Step 5: Commit control flow**
 
 ```powershell
 git add src/toksobot/workflows tests/workflows
@@ -1058,6 +1066,10 @@ editable template `version`, including that only schema version `1` is currently
 also describe the recursively immutable JSON representation and reserved `_engine` user-key
 namespace. It must not claim graph validation, persistence, or execution merely because these
 Task 2 model invariants exist.
+
+Task 8 acceptance must pin a queued run to template version 1 after version 2 is added, exercise a
+privacy-safe condition and a three-item resumable loop, and assert no `_engine` state is exposed to
+action handlers. It must not claim a visual builder, scheduler, or TikTok/Google Flow integration.
 
 - [ ] **Step 1: Write a failing end-to-end acceptance test**
 

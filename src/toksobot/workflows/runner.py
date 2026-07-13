@@ -1,14 +1,10 @@
-"""Durable execution of action and end workflow nodes.
-
-Task 6 deliberately leaves condition and loop evaluation to Task 7. Encountering
-either control node moves the run to review instead of guessing a route.
-"""
+"""Durable action and bounded control-flow execution."""
 
 import asyncio
 import math
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import suppress
 from types import MappingProxyType
 from uuid import uuid4
@@ -22,10 +18,16 @@ from toksobot.workflows.models import (
     JsonValue,
     LoopNode,
     RunStatus,
+    WorkflowDefinition,
     freeze_json,
 )
 from toksobot.workflows.repositories import WorkflowRepository, WorkflowRun
-from toksobot.workflows.values import MissingValue, PathSyntaxError, resolve_value
+from toksobot.workflows.values import (
+    MissingValue,
+    PathSyntaxError,
+    evaluate_condition,
+    resolve_value,
+)
 
 _TERMINAL = frozenset({RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED})
 _MAX_ERROR_TYPE = 64
@@ -47,11 +49,18 @@ class WorkflowRunner:
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.time,
+        step_limit: int | None = None,
     ) -> None:
+        if step_limit is not None:
+            if type(step_limit) is not int:
+                raise TypeError("step_limit must be an integer")
+            if step_limit < 1:
+                raise ValueError("step_limit must be at least 1")
         self._repository = repository
         self._registry = registry
         self._sleep = sleep
         self._clock = clock
+        self._step_limit = step_limit
 
     async def resume(self, run_id: str) -> WorkflowRun:
         run = self._repository.get_run(run_id)
@@ -65,19 +74,37 @@ class WorkflowRunner:
         elif run.status is not RunStatus.RUNNING:
             raise ValueError(f"cannot resume run in {run.status.value} status")
 
+        transitions = 0
         try:
             while run.status is RunStatus.RUNNING:
                 node = definition.nodes[run.current_node]
                 if isinstance(node, EndNode):
                     return self._transition(run, RunStatus.COMPLETED, "run.completed", {})
-                if isinstance(node, (ConditionNode, LoopNode)):
-                    return self._transition(
-                        run,
-                        RunStatus.NEEDS_REVIEW,
-                        "node.unsupported",
-                        {"node": node.id, "node_type": type(node).__name__},
+                if isinstance(node, ConditionNode):
+                    result = evaluate_condition(run.variables, node.condition)
+                    selected = node.when_true if result else node.when_false
+                    run = self._transition(
+                        run, RunStatus.RUNNING, "condition.evaluated",
+                        {"node": node.id, "operator": node.condition.operator,
+                         "result": result, "selected": selected},
+                        current_node=selected,
                     )
-                run = await self._execute_action(run, node)
+                elif isinstance(node, LoopNode):
+                    run = self._execute_loop(run, node, definition)
+                else:
+                    previous_node = run.current_node
+                    run = await self._execute_action(run, node)
+                    if run.status is RunStatus.RUNNING and run.current_node == previous_node:
+                        continue
+                transitions += 1
+                if (
+                    run.status is RunStatus.RUNNING
+                    and self._step_limit is not None
+                    and transitions >= self._step_limit
+                ):
+                    return self._transition(
+                        run, RunStatus.WAITING, "run.waiting", {"node": run.current_node}
+                    )
             return run
         except asyncio.CancelledError:
             # Cancellation remains observable even if another worker won the CAS.
@@ -143,7 +170,7 @@ class WorkflowRunner:
                     run_id=run.run_id,
                     workflow_id=run.workflow_id,
                     workflow_version=run.workflow_version,
-                    variables=_freeze_mapping(run.variables),
+                    variables=_user_variables(run.variables),
                 )
                 async with asyncio.timeout(node.timeout_seconds):
                     result = await handler.execute(context, inputs)
@@ -202,6 +229,64 @@ class WorkflowRunner:
                 variables=completed_variables,
             )
 
+    def _execute_loop(
+        self, run: WorkflowRun, node: LoopNode, definition: WorkflowDefinition
+    ) -> WorkflowRun:
+        frame = _loop_frame(run, node.id)
+        if frame is None:
+            try:
+                resolved = resolve_value(run.variables, node.items_path)
+            except MissingValue:
+                return self._transition(
+                    run, RunStatus.NEEDS_REVIEW, "loop.invalid_items", {"node": node.id}
+                )
+            if not isinstance(resolved, Sequence) or isinstance(
+                resolved, (str, bytes, bytearray, Mapping)
+            ):
+                return self._transition(
+                    run, RunStatus.NEEDS_REVIEW, "loop.invalid_items", {"node": node.id}
+                )
+            items = tuple(resolved)
+            if len(items) > node.max_iterations:
+                variables = _loop_variables(
+                    run,
+                    node.id,
+                    {"items": items, "next_index": 0, "active": False, "completed": False},
+                )
+                return self._transition(
+                    run, RunStatus.NEEDS_REVIEW, "loop.limit_exceeded",
+                    {"node": node.id, "count": len(items), "max_iterations": node.max_iterations},
+                    variables=variables,
+                )
+            frame = {"items": items, "next_index": 0, "active": True, "completed": False}
+
+        frame_items = frame["items"]
+        next_index = frame["next_index"]
+        if not isinstance(frame_items, Sequence) or type(next_index) is not int:
+            raise ValueError("invalid durable loop frame")
+        if next_index >= len(frame_items):
+            completed = dict(frame)
+            completed.update({"active": False, "completed": True})
+            return self._transition(
+                run, RunStatus.RUNNING, "loop.completed",
+                {"node": node.id, "count": len(frame_items)}, current_node=node.next_node,
+                variables=_loop_variables(run, node.id, completed),
+            )
+        started = dict(frame)
+        started.update({"index": next_index, "next_index": next_index + 1, "active": True})
+        transition_variables: dict[str, JsonValue] = dict(
+            _loop_variables(run, node.id, started)
+        )
+        transition_variables[node.item_name] = frame_items[next_index]
+        transition_variables["_engine"] = _clear_loop_action_states(
+            transition_variables["_engine"], node, definition
+        )
+        return self._transition(
+            run, RunStatus.RUNNING, "loop.iteration.started",
+            {"node": node.id, "index": next_index, "count": len(frame_items)},
+            current_node=node.body_node, variables=transition_variables,
+        )
+
     def _transition(
         self,
         run: WorkflowRun,
@@ -240,6 +325,56 @@ def _resolve_inputs(
 
 def _freeze_mapping(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonValue]:
     return MappingProxyType({key: freeze_json(value) for key, value in values.items()})
+
+
+def _user_variables(values: Mapping[str, JsonValue]) -> Mapping[str, FrozenJsonValue]:
+    return _freeze_mapping({key: value for key, value in values.items() if key != "_engine"})
+
+
+def _loop_frame(run: WorkflowRun, loop_id: str) -> Mapping[str, JsonValue] | None:
+    engine = run.variables.get("_engine", {})
+    if not isinstance(engine, Mapping):
+        raise ValueError("invalid durable engine state")
+    loops = engine.get("loops", {})
+    if not isinstance(loops, Mapping):
+        raise ValueError("invalid durable loop state")
+    frame = loops.get(loop_id)
+    if frame is None:
+        return None
+    if not isinstance(frame, Mapping):
+        raise ValueError("invalid durable loop frame")
+    return frame
+
+
+def _loop_variables(
+    run: WorkflowRun, loop_id: str, frame: Mapping[str, JsonValue]
+) -> Mapping[str, JsonValue]:
+    engine_value = run.variables.get("_engine", {})
+    engine = dict(engine_value) if isinstance(engine_value, Mapping) else {}
+    loops_value = engine.get("loops", {})
+    loops = dict(loops_value) if isinstance(loops_value, Mapping) else {}
+    loops[loop_id] = dict(frame)
+    engine["loops"] = loops
+    return {"_engine": engine}
+
+
+def _clear_loop_action_states(
+    engine_value: JsonValue, loop: LoopNode, definition: WorkflowDefinition
+) -> JsonValue:
+    engine = dict(engine_value) if isinstance(engine_value, Mapping) else {}
+    actions_value = engine.get("actions", {})
+    actions = dict(actions_value) if isinstance(actions_value, Mapping) else {}
+    current = loop.body_node
+    while True:
+        actions.pop(current, None)
+        if current == loop.body_exit_node:
+            break
+        body_node = definition.nodes[current]
+        if not isinstance(body_node, ActionNode):
+            raise ValueError("invalid loop body")
+        current = body_node.next_node
+    engine["actions"] = actions
+    return engine
 
 
 def _action_state(run: WorkflowRun, node_id: str) -> tuple[int, str | None, float | None]:

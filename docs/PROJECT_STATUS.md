@@ -5,10 +5,10 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 6 adds durable action and end-node
-execution on top of the immutable models, validation, action registry, and SQLite repository.
-Condition and loop execution, bounded control-flow semantics, and step limits remain planned for
-Task 7 and are not implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 7 adds durable condition routing,
+bounded action-only loop bodies, per-iteration action claims/retry budgets, and exact positive
+`step_limit` pause/resume semantics on top of Task 6. Nested or overlapping loop bodies remain
+rejected. No visual workflow builder, scheduler, or platform automation is implemented by Task 7.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 

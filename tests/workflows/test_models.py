@@ -87,6 +87,7 @@ def test_control_nodes_expose_explicit_routes() -> None:
         items_path="products",
         item_name="product",
         body_node="make",
+        body_exit_node="make",
         next_node="finish",
         max_iterations=100,
     )
@@ -148,6 +149,7 @@ def test_loop_node_rejects_non_positive_iteration_limit(max_iterations: int) -> 
             items_path="products",
             item_name="product",
             body_node="make",
+            body_exit_node="make",
             next_node="finish",
             max_iterations=max_iterations,
         )
@@ -200,6 +202,7 @@ def test_integer_fields_require_exact_integers(value: object) -> None:
             items_path="items",
             item_name="item",
             body_node="body",
+            body_exit_node="body",
             next_node="finish",
             max_iterations=value,  # type: ignore[arg-type]
         )
@@ -267,13 +270,16 @@ def test_schema_version_is_distinct_from_template_version() -> None:
             id="c", condition=Condition(path="x", operator="exists"), when_true="t", when_false=" "
         ),
         lambda: LoopNode(
-            id="l", items_path=" ", item_name="item", body_node="body", next_node="finish"
+            id="l", items_path=" ", item_name="item", body_node="body",
+            body_exit_node="body", next_node="finish"
         ),
         lambda: LoopNode(
-            id="l", items_path="items", item_name=" ", body_node="body", next_node="finish"
+            id="l", items_path="items", item_name=" ", body_node="body",
+            body_exit_node="body", next_node="finish"
         ),
         lambda: LoopNode(
-            id="l", items_path="items", item_name="item", body_node=" ", next_node="finish"
+            id="l", items_path="items", item_name="item", body_node=" ",
+            body_exit_node="body", next_node="finish"
         ),
         lambda: WorkflowDefinition(
             workflow_id=" ",
