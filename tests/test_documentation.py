@@ -83,15 +83,14 @@ def test_agents_contains_required_handoff_and_safety_rules() -> None:
     assert completed_workflow in content
 
 
-def test_project_status_distinguishes_integrated_baseline_from_active_branch() -> None:
+def test_project_status_records_local_milestone_two_integration() -> None:
     content = (PROJECT_ROOT / "docs/PROJECT_STATUS.md").read_text(encoding="utf-8")
 
-    assert "Integrated baseline: `main` at `fb4f7e8`" in content
-    assert "includes milestone 1 commit `9c0e8be`" in content
-    assert "pushed to `origin/main`" in content
-    assert "Active branch/worktree: `feature/workflow-engine`" in content
-    assert "Branch: `main`" not in content
-    assert "merge and push are pending" not in content
+    assert "Integrated milestone 2 baseline: `main` at `4c512dd`" in content
+    assert "Branch: `main`" in content
+    assert "Local integration is complete" in content
+    assert "`origin/main` remains at `fb4f7e8`" in content
+    assert "Active branch/worktree: `feature/workflow-engine`" not in content
 
 
 def test_project_status_names_completed_workflow_engine_scope() -> None:

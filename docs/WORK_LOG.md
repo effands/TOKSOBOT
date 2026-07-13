@@ -524,3 +524,11 @@ Fresh second-re-review verification:
 - `python -m mypy src` - `Success: no issues found in 19 source files`.
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 - `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
+
+## 2026-07-13 - Milestone 2 local integration
+
+After the specification review, repeated quality hardening, independent final review, and fresh
+release gates were complete, `feature/workflow-engine` was fast-forward merged into local `main` at
+implementation baseline `4c512dd`. The remote was fetched first and was already current at
+`fb4f7e8`; this local integration intentionally does not push to `origin/main`. The feature worktree
+and branch are removed only after the merged-main verification passes.

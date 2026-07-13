@@ -2,11 +2,11 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
-Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
-The integrated remote baseline is distinct from the active worktree below.
+Integrated milestone 2 baseline: `main` at `4c512dd` (includes milestone 1 commit `9c0e8be`).
+Branch: `main`. Local integration is complete; `origin/main` remains at `fb4f7e8` until an explicit
+push is requested.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 8 verifies the durable workflow
-engine milestone is complete at the local release-candidate boundary for version 0.2.0. It includes
+Milestone 2 Task 8 verifies the durable workflow engine milestone is complete for version 0.2.0. It includes
 durable condition routing, bounded action-only loop bodies, per-iteration action claims/retry
 budgets, and exact positive `step_limit` pause/resume semantics. Nested or overlapping loop bodies
 remain rejected. The acceptance scenario persists catalog business versions 1 and 2, pauses a run
