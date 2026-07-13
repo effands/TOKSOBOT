@@ -150,7 +150,7 @@ queued, and checkpoint by merging supplied variables into existing durable varia
 AUTOINCREMENT order and immutable payloads across repository reopen. This task does not implement or
 claim workflow runner, action execution, pause/resume control flow, or device automation behavior.
 
-Fresh Task 5 verification passed with `32 passed` in the focused persistence suite and `231 passed`
+Fresh Task 5 verification passed with `33 passed` in the focused persistence suite and `232 passed`
 in the complete offscreen suite. Ruff reported `All checks passed!`, mypy reported no issues in 18
 source files, and `git diff --check` exited 0.
 
@@ -178,3 +178,6 @@ key positions, composite and event foreign keys, and event AUTOINCREMENT are ver
 values remain UTC audit fields and are not concurrency tokens. Event-only `append_event()` remains
 available, but Task 6 runner material transitions must use `transition_with_event()` instead of
 splitting state and event writes.
+
+SQLite connection setup also closes a newly opened connection exactly once if either required
+PRAGMA fails, then re-raises the original setup error. This prevents a setup-time resource leak.

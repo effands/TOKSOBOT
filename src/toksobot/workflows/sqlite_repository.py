@@ -373,8 +373,12 @@ class SQLiteWorkflowRepository:
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=self._timeout)
-        connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA journal_mode=WAL")
+        try:
+            connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("PRAGMA journal_mode=WAL")
+        except Exception:
+            connection.close()
+            raise
         return connection
 
     def save_definition(self, definition: WorkflowDefinition) -> None:

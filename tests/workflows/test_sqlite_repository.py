@@ -7,6 +7,7 @@ from types import MappingProxyType
 
 import pytest
 
+import toksobot.workflows.sqlite_repository as sqlite_repository
 from toksobot.workflows.models import (
     ActionNode,
     Condition,
@@ -441,3 +442,24 @@ def test_queued_run_cannot_skip_directly_to_completed(tmp_path: Path) -> None:
     queued = repository.create_run("run", "wf-1", 1, "start", {})
     with pytest.raises(InvalidRunTransition, match="invalid run status transition"):
         repository.update_run_status("run", queued.revision, RunStatus.COMPLETED)
+
+
+def test_connection_is_closed_when_pragma_setup_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FailingConnection:
+        def __init__(self) -> None:
+            self.close_calls = 0
+
+        def execute(self, statement: str) -> None:
+            raise sqlite3.OperationalError(f"setup failed: {statement}")
+
+        def close(self) -> None:
+            self.close_calls += 1
+
+    connection = FailingConnection()
+    monkeypatch.setattr(sqlite_repository.sqlite3, "connect", lambda *args, **kwargs: connection)
+
+    with pytest.raises(sqlite3.OperationalError, match="setup failed"):
+        SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    assert connection.close_calls == 1

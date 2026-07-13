@@ -238,8 +238,8 @@ two repository instances. No workflow runner or control execution was added.
 
 Fresh verification before handoff:
 
-- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `32 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `231 passed`.
+- `python -m pytest tests/workflows/test_sqlite_repository.py -q` - `33 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `232 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 18 source files`.
 - `git diff --check` - exit code 0.
@@ -279,3 +279,9 @@ revision, increment it once, and reject stale callers. A shared status machine r
 completed shortcuts and all terminal-run mutations through every state API. Timestamps remain UTC
 audit evidence only. Task 6 documentation now requires `transition_with_event()` for material
 runner changes; split state mutation plus `append_event()` is not an authorized runner path.
+
+### Task 5 connection setup cleanup
+
+A focused RED test used a fake SQLite connection whose PRAGMA setup raised and showed zero close
+calls. `_connect()` now closes the new connection exactly once before re-raising setup failures.
+The refreshed focused/full evidence above includes this resource-cleanup regression test.
