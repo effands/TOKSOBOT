@@ -186,8 +186,8 @@ plugins or attempt schema/persistence/runner behavior.
 The editable development install added `pytest-asyncio 0.26.0`, satisfying the declared
 `pytest-asyncio>=0.25,<1` range. Fresh verification after the documentation update is listed below:
 
-- `python -m pytest tests/workflows/test_actions.py -v` - `42 passed`.
-- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `194 passed`.
+- `python -m pytest tests/workflows/test_actions.py -v` - `46 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `198 passed`.
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 16 source files`.
 - `git diff --check` - exit code 0.
@@ -207,3 +207,12 @@ models. Their custom equality delegates variables/outputs to public recursive `j
 keeps boolean and numeric leaves distinct, then compares the remaining scalar identity/evidence
 fields. Registration still does not invoke plugins or validate their eventual return value; Task 6
 must require `ActionResult` at the invocation boundary. No persistence or runner was added.
+
+A final TDD hardening cycle produced four expected failures showing that duplicate registration
+still accessed a handler property, property/custom descriptor hooks ran during validation, and
+resolved execution followed a later instance-level `execute` replacement. Duplicate detection now
+precedes all handler inspection. Registration uses `inspect.getattr_static` on both the instance and
+its type, accepts only their identical plain function, and binds that function explicitly without
+arbitrary `getattr`. A frozen internal adapter captures the validated bound coroutine method, so
+later handler mutation cannot redirect execution. The adapter deliberately does not validate the
+runtime return; that remains Task 6 runner scope.

@@ -1,6 +1,6 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from inspect import Parameter, iscoroutinefunction, signature
+from inspect import Parameter, getattr_static, iscoroutinefunction, isfunction, signature
 from types import MappingProxyType
 from typing import Protocol
 
@@ -8,6 +8,7 @@ from toksobot.workflows.models import FrozenJsonValue, freeze_json
 from toksobot.workflows.values import json_equal
 
 _ENGINE_KEY_PREFIX = "_engine"
+_MISSING = object()
 
 
 def _unhashable[T](cls: type[T]) -> type[T]:
@@ -110,19 +111,37 @@ class ActionHandler(Protocol):
     ) -> ActionResult: ...
 
 
+@dataclass(frozen=True, slots=True)
+class _RegisteredAction:
+    _execute: Callable[
+        [ActionContext, Mapping[str, FrozenJsonValue]], Awaitable[ActionResult]
+    ]
+
+    async def execute(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        return await self._execute(context, inputs)
+
+
 class ActionRegistry:
     def __init__(self) -> None:
         self._actions: dict[str, ActionHandler] = {}
 
     def register(self, action_type: str, handler: ActionHandler) -> None:
         _require_nonempty_string(action_type, "action_type")
+        if action_type in self._actions:
+            raise ValueError(f"action {action_type!r} is already registered")
         if isinstance(handler, type):
             raise TypeError("handler must provide a bound async execute method")
-        execute = getattr(handler, "execute", None)
-        if not callable(execute):
+        raw = getattr_static(handler, "execute", _MISSING)
+        if raw is _MISSING or (not callable(raw) and not hasattr(raw, "__get__")):
             raise TypeError("handler.execute must be callable")
-        if getattr(execute, "__self__", None) is not handler:
+        class_raw = getattr_static(type(handler), "execute", _MISSING)
+        if raw is not class_raw:
             raise TypeError("handler must provide a bound async execute method")
+        if not isfunction(raw):
+            raise TypeError("handler.execute must be a plain instance method")
+        execute = raw.__get__(handler, type(handler))
         if not iscoroutinefunction(execute):
             raise TypeError("handler.execute must be an async function")
         execute_signature = signature(execute)
@@ -138,9 +157,7 @@ class ActionRegistry:
             execute_signature.bind(object(), object())
         except TypeError as error:
             raise TypeError("handler.execute must accept exactly context and inputs") from error
-        if action_type in self._actions:
-            raise ValueError(f"action {action_type!r} is already registered")
-        self._actions[action_type] = handler
+        self._actions[action_type] = _RegisteredAction(execute)
 
     def resolve(self, action_type: str) -> ActionHandler:
         _require_nonempty_string(action_type, "action_type")

@@ -532,7 +532,7 @@ Expected: collection fails because `toksobot.workflows.actions` is missing.
 ```python
 # src/toksobot/workflows/actions.py
 from dataclasses import dataclass, field
-from inspect import Parameter, iscoroutinefunction, signature
+from inspect import Parameter, getattr_static, iscoroutinefunction, isfunction, signature
 from types import MappingProxyType
 from typing import Mapping, Protocol
 
@@ -570,13 +570,17 @@ class ActionRegistry:
         self._actions: dict[str, ActionHandler] = {}
 
     def register(self, action_type: str, handler: ActionHandler) -> None:
+        if action_type in self._actions:
+            raise ValueError(f"action '{action_type}' is already registered")
         if isinstance(handler, type):
             raise TypeError("handler must provide a bound async execute method")
-        execute = getattr(handler, "execute", None)
-        if not callable(execute):
-            raise TypeError("handler.execute must be callable")
-        if getattr(execute, "__self__", None) is not handler:
+        raw = getattr_static(handler, "execute", _MISSING)
+        class_raw = getattr_static(type(handler), "execute", _MISSING)
+        if raw is not class_raw:
             raise TypeError("handler must provide a bound async execute method")
+        if not isfunction(raw):
+            raise TypeError("handler.execute must be a plain instance method")
+        execute = raw.__get__(handler, type(handler))
         if not iscoroutinefunction(execute):
             raise TypeError("handler.execute must be an async function")
         parameters = tuple(signature(execute).parameters.values())
@@ -590,9 +594,7 @@ class ActionRegistry:
             )
         ):
             raise TypeError("handler.execute must accept exactly context and inputs")
-        if action_type in self._actions:
-            raise ValueError(f"action '{action_type}' is already registered")
-        self._actions[action_type] = handler
+        self._actions[action_type] = _RegisteredAction(execute)
 
     def resolve(self, action_type: str) -> ActionHandler:
         try:
@@ -604,10 +606,13 @@ class ActionRegistry:
 The durable plugin ABI is intentionally narrow: registration accepts a handler instance only when
 `handler.execute` is its bound instance method, declared with `async def`, with exactly the two
 positional parameters named `context` and `inputs`. Defaults on those two parameters are allowed.
-Handler classes, static/class methods, `AsyncMock`, `functools.partial`, callable objects, sync
+Handler classes, properties/custom descriptors, static/class methods, `AsyncMock`,
+`functools.partial`, callable objects, sync
 methods/wrappers, variadic signatures, renamed parameters, and any additional parameters are
-rejected. Registration validates shape only; Task 6's invocation boundary must verify that the
-runtime return value is an `ActionResult`.
+rejected. Static inspection never invokes a property or custom descriptor. A frozen internal adapter
+captures the validated bound method, so replacing `handler.execute` after registration cannot alter
+resolved execution. Registration validates shape only; Task 6's invocation boundary must verify
+that the runtime return value is an `ActionResult`.
 
 `ActionContext` and `ActionResult` are explicitly unhashable and use recursive JSON-aware equality
 for variables/outputs, preserving the distinction between boolean and numeric leaves.

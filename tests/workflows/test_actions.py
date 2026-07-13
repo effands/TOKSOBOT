@@ -43,6 +43,27 @@ def test_registry_rejects_duplicate_and_unknown_actions_with_stable_messages() -
     assert error.value.args == ("unknown action 'missing'",)
 
 
+class ExplodingDuplicateHandler:
+    accesses = 0
+
+    @property
+    def execute(self) -> object:
+        type(self).accesses += 1
+        raise AssertionError("duplicate registration inspected the handler")
+
+
+def test_duplicate_is_rejected_before_handler_descriptor_access() -> None:
+    registry = ActionRegistry()
+    registry.register("test.echo", EchoAction())
+    handler = ExplodingDuplicateHandler()
+    ExplodingDuplicateHandler.accesses = 0
+
+    with pytest.raises(ValueError, match=r"^action 'test\.echo' is already registered$"):
+        registry.register("test.echo", handler)  # type: ignore[arg-type]
+
+    assert ExplodingDuplicateHandler.accesses == 0
+
+
 @pytest.mark.parametrize("action_type", ["", " ", "\t"])
 def test_registry_rejects_blank_action_types(action_type: str) -> None:
     registry = ActionRegistry()
@@ -115,9 +136,46 @@ class MockAction:
         self.execute = AsyncMock()
 
 
+class CountingPropertyAction:
+    accesses = 0
+
+    @property
+    def execute(self) -> object:
+        type(self).accesses += 1
+        return EchoAction().execute
+
+
+class CountingDescriptor:
+    def __init__(self) -> None:
+        self.accesses = 0
+
+    def __get__(self, instance: object, owner: type[object]) -> object:
+        self.accesses += 1
+        return EchoAction().execute
+
+
+class DescriptorAction:
+    execute = CountingDescriptor()
+
+
+@pytest.mark.parametrize(
+    "handler", [CountingPropertyAction(), DescriptorAction(), StaticAction()]
+)
+def test_registry_rejects_descriptors_without_invoking_them(handler: object) -> None:
+    CountingPropertyAction.accesses = 0
+    descriptor = DescriptorAction.__dict__["execute"]
+    descriptor.accesses = 0
+
+    with pytest.raises(TypeError, match="handler.execute must be a plain instance method"):
+        ActionRegistry().register("test.descriptor", handler)  # type: ignore[arg-type]
+
+    assert CountingPropertyAction.accesses == 0
+    assert descriptor.accesses == 0
+
+
 @pytest.mark.parametrize(
     "handler",
-    [EchoAction, StaticAction(), CallableObjectAction(), PartialAction(), MockAction()],
+    [EchoAction, CallableObjectAction(), PartialAction(), MockAction()],
 )
 def test_registry_requires_bound_instance_coroutine_method(handler: object) -> None:
     with pytest.raises(TypeError, match="handler must provide a bound async execute method"):
@@ -156,11 +214,45 @@ class DefaultInputsAction:
         return ActionResult(outputs={"run": context.run_id, "count": len(inputs)})
 
 
-def test_registry_allows_defaults_on_the_exact_two_execute_parameters() -> None:
+@pytest.mark.asyncio
+async def test_registry_allows_defaults_on_the_exact_two_execute_parameters() -> None:
     handler = DefaultInputsAction()
     registry = ActionRegistry()
     registry.register("test.defaults", handler)
-    assert registry.resolve("test.defaults") is handler
+    result = await registry.resolve("test.defaults").execute(ActionContext("run", "wf", 1, {}), {})
+    assert result.outputs == {"run": "run", "count": 0}
+
+
+class MutableAction:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    async def execute(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        self.calls.append("captured")
+        return ActionResult(outputs={"source": "captured"})
+
+
+@pytest.mark.asyncio
+async def test_registry_captures_validated_method_against_later_handler_mutation() -> None:
+    handler = MutableAction()
+    registry = ActionRegistry()
+    registry.register("test.mutable", handler)
+
+    async def replacement(
+        context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
+        handler.calls.append("replacement")
+        return ActionResult(outputs={"source": "replacement"})
+
+    handler.execute = replacement  # type: ignore[method-assign]
+    result = await registry.resolve("test.mutable").execute(
+        ActionContext("run", "wf", 1, {}), {}
+    )
+
+    assert result.outputs == {"source": "captured"}
+    assert handler.calls == ["captured"]
 
 
 def test_action_context_is_immutable_and_deep_freezes_variables() -> None:
