@@ -488,13 +488,18 @@ git commit -m "feat: validate workflow graphs safely"
 
 ```python
 # tests/workflows/test_actions.py
+from collections.abc import Mapping
+
 import pytest
 
 from toksobot.workflows.actions import ActionContext, ActionRegistry, ActionResult
+from toksobot.workflows.models import FrozenJsonValue
 
 
 class EchoAction:
-    async def execute(self, context: ActionContext, inputs: dict[str, object]) -> ActionResult:
+    async def execute(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult:
         return ActionResult(outputs={"echo": inputs["value"], "run": context.run_id})
 
 
@@ -528,7 +533,9 @@ Expected: collection fails because `toksobot.workflows.actions` is missing.
 # src/toksobot/workflows/actions.py
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping, Protocol
+from typing import Mapping, Protocol
+
+from toksobot.workflows.models import FrozenJsonValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -536,7 +543,7 @@ class ActionContext:
     run_id: str
     workflow_id: str
     workflow_version: int
-    variables: Mapping[str, Any]
+    variables: Mapping[str, FrozenJsonValue]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "variables", MappingProxyType(dict(self.variables)))
@@ -544,7 +551,7 @@ class ActionContext:
 
 @dataclass(frozen=True, slots=True)
 class ActionResult:
-    outputs: Mapping[str, Any] = field(default_factory=dict)
+    outputs: Mapping[str, FrozenJsonValue] = field(default_factory=dict)
     evidence: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
@@ -552,7 +559,9 @@ class ActionResult:
 
 
 class ActionHandler(Protocol):
-    async def execute(self, context: ActionContext, inputs: dict[str, object]) -> ActionResult: ...
+    async def execute(
+        self, context: ActionContext, inputs: Mapping[str, FrozenJsonValue]
+    ) -> ActionResult: ...
 
 
 class ActionRegistry:

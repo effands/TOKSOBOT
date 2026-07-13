@@ -167,3 +167,27 @@ Fresh final verification:
 - `python -m ruff check .` - `All checks passed!`.
 - `python -m mypy src` - `Success: no issues found in 15 source files`.
 - `git diff --check` - exit code 0.
+
+## 2026-07-13 - Typed async workflow actions
+
+Task 4 started with `tests/workflows/test_actions.py`. The required RED run failed during collection
+with `ModuleNotFoundError: No module named 'toksobot.workflows.actions'`, confirming the new boundary
+was absent. The implementation then added immutable action contexts and results, recursive JSON
+freezing for variables and outputs, immutable validated evidence, an async handler protocol, and a
+registry with stable duplicate and unknown-action diagnostics.
+
+Boundary coverage includes nonblank context and action identifiers, exact positive workflow
+versions, mapping-only variables/outputs, reserved `_engine` output keys, evidence sequences that
+cannot be bare strings, callable `execute` registration, defensive copying, and nested mutation
+resistance. Handler inputs are typed as `Mapping[str, FrozenJsonValue]`; the Task 4 plan examples
+were updated from mutable `dict[str, object]` accordingly. Registration deliberately does not invoke
+plugins or attempt schema/persistence/runner behavior.
+
+The editable development install added `pytest-asyncio 0.26.0`, satisfying the declared
+`pytest-asyncio>=0.25,<1` range. Fresh verification after the documentation update is listed below:
+
+- `python -m pytest tests/workflows/test_actions.py -v` - `29 passed`.
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -v` - `181 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 16 source files`.
+- `git diff --check` - exit code 0.

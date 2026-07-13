@@ -5,10 +5,10 @@ Status captured: 2026-07-13 (Asia/Jakarta)
 Integrated baseline: `main` at `fb4f7e8` (includes milestone 1 commit `9c0e8be`). It was pushed to `origin/main`.
 The integrated remote baseline is distinct from the active worktree below.
 
-Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 3 now implements immutable
-workflow domain models, deterministic structural graph validation, and safe dotted-path value
-lookup with explicit condition operators. Persistence, action execution, and the workflow runner
-remain planned and are not implemented.
+Active branch/worktree: `feature/workflow-engine`. Milestone 2 Task 4 now adds typed immutable
+action contexts/results and an async action-handler registry to the existing immutable workflow
+models, structural graph validation, and safe condition values. Persistence, action invocation by a
+runner, checkpoints, and the workflow runner remain planned and are not implemented.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 
@@ -102,3 +102,21 @@ The fresh Task 3 handoff gate passed with `25 passed` in the focused suite, `152
 offscreen suite, `All checks passed!` from Ruff, no mypy issues in 15 source files, and exit code 0
 from `git diff --check`. Persistence, action execution, checkpoints, reachability validation, and the
 workflow runner remain unimplemented.
+
+## Workflow Engine Task 4 - typed async action boundary
+
+Task 4 defines immutable `ActionContext` and `ActionResult` values. Context variables and result
+outputs use the existing recursively frozen JSON representation, evidence is copied into an
+immutable tuple of validated nonblank strings, and plugin input typing exposes
+`Mapping[str, FrozenJsonValue]` so handlers cannot rely on mutable dictionaries. Result keys in the
+reserved `_engine` namespace are rejected.
+
+`ActionRegistry` validates nonblank action types and a callable `execute` boundary, rejects
+duplicates with a stable `ValueError`, and reports unknown actions with a stable `KeyError`. It does
+not invoke handlers during registration and does not implement persistence, retries, timeouts, or
+runner behavior. The development extras now include `pytest-asyncio>=0.25,<1`.
+
+The Task 4 RED run failed during collection with `ModuleNotFoundError: No module named
+'toksobot.workflows.actions'`. After implementation and editable installation, the focused suite
+passed with `29 passed`; the full offscreen suite passed with `181 passed`. Final Ruff, mypy, and
+diff-check evidence is recorded in `docs/WORK_LOG.md`.
