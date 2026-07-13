@@ -198,6 +198,22 @@ def build_stylesheet(name: ThemeName) -> str:
         border-radius: 14px;
     }}
     QFrame#deviceMetricsPanel {{ background-color: transparent; border: none; }}
+    QFrame#fleetStatusChip {{
+        background-color: {palette.panel_elevated};
+        border: 1px solid {palette.border};
+        border-radius: 9px;
+    }}
+    QFrame#fleetStatusChip[tone="connected"] {{ border-color: {palette.accent}; }}
+    QFrame#fleetStatusChip[tone="ready"] {{ border-color: {palette.success}; }}
+    QFrame#fleetStatusChip[tone="attention"] {{ border-color: {palette.warning}; }}
+    QLabel#fleetStatusLabel {{ color: {palette.text_muted}; font-size: 9pt; }}
+    QLabel#fleetStatusValue {{ color: {palette.accent}; font-weight: 750; }}
+    QFrame#fleetStatusChip[tone="ready"] QLabel#fleetStatusValue {{
+        color: {palette.success};
+    }}
+    QFrame#fleetStatusChip[tone="attention"] QLabel#fleetStatusValue {{
+        color: {palette.warning};
+    }}
     QFrame#metricCard[tone="ready"] {{ border-color: {palette.success_soft}; }}
     QFrame#metricCard[tone="attention"] {{ border-color: {palette.warning_soft}; }}
     QFrame#devicePreviewCard, QFrame#focusController {{

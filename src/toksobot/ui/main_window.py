@@ -210,18 +210,30 @@ class MainWindow(QMainWindow):
         toolbar_layout = QHBoxLayout(self.dashboard_toolbar)
         toolbar_layout.setContentsMargins(12, 7, 12, 7)
         toolbar_layout.setSpacing(8)
-        self.dashboard_connected_label = QLabel("0 connected")
-        self.dashboard_ready_label = QLabel("0 ready")
-        self.dashboard_attention_label = QLabel("0 attention")
+        (
+            self.dashboard_connected_summary,
+            self.dashboard_connected_label,
+            self.dashboard_connected_value,
+        ) = self._build_fleet_status_chip("Connected", "connected")
+        (
+            self.dashboard_ready_summary,
+            self.dashboard_ready_label,
+            self.dashboard_ready_value,
+        ) = self._build_fleet_status_chip("Ready", "ready")
+        (
+            self.dashboard_attention_summary,
+            self.dashboard_attention_label,
+            self.dashboard_attention_value,
+        ) = self._build_fleet_status_chip("Attention", "attention")
         self.dashboard_refresh_button = QPushButton("Refresh")
         self.dashboard_refresh_button.setAccessibleName("Refresh Android devices")
         self.dashboard_refresh_button.setToolTip("Refresh Android devices")
         self.dashboard_open_devices_button = QPushButton("Devices")
         self.dashboard_open_devices_button.setAccessibleName("Open Devices page")
         self.dashboard_open_devices_button.setToolTip("Open Devices page")
-        toolbar_layout.addWidget(self.dashboard_connected_label)
-        toolbar_layout.addWidget(self.dashboard_ready_label)
-        toolbar_layout.addWidget(self.dashboard_attention_label)
+        toolbar_layout.addWidget(self.dashboard_connected_summary)
+        toolbar_layout.addWidget(self.dashboard_ready_summary)
+        toolbar_layout.addWidget(self.dashboard_attention_summary)
         toolbar_layout.addStretch()
         toolbar_layout.addWidget(self.dashboard_refresh_button)
         toolbar_layout.addWidget(self.dashboard_open_devices_button)
@@ -231,6 +243,27 @@ class MainWindow(QMainWindow):
         self.control_wall = self.dashboard_control_wall
         layout.addWidget(self.dashboard_control_wall, 1)
         return self.dashboard_page
+
+    def _build_fleet_status_chip(
+        self, label_text: str, tone: str
+    ) -> tuple[QFrame, QLabel, QLabel]:
+        chip = QFrame()
+        chip.setObjectName("fleetStatusChip")
+        chip.setProperty("tone", tone)
+        chip.setAccessibleName(f"{label_text}: 0")
+        chip_layout = QHBoxLayout(chip)
+        chip_layout.setContentsMargins(7, 4, 7, 4)
+        chip_layout.setSpacing(4)
+
+        value = QLabel("0")
+        value.setObjectName("fleetStatusValue")
+        value.setAccessibleName(f"{label_text} count")
+        label = QLabel(label_text)
+        label.setObjectName("fleetStatusLabel")
+        label.setAccessibleName(f"{label_text} status")
+        chip_layout.addWidget(value)
+        chip_layout.addWidget(label)
+        return chip, label, value
 
     def _build_placeholder_page(self, heading: str, message: str) -> QWidget:
         page = QWidget()
@@ -499,9 +532,14 @@ class MainWindow(QMainWindow):
         self.empty_state.show()
 
     def _set_dashboard_summary(self, connected: int, ready: int, attention: int) -> None:
-        self.dashboard_connected_label.setText(f"{connected} connected")
-        self.dashboard_ready_label.setText(f"{ready} ready")
-        self.dashboard_attention_label.setText(f"{attention} attention")
+        summaries = (
+            (self.dashboard_connected_summary, self.dashboard_connected_value, connected),
+            (self.dashboard_ready_summary, self.dashboard_ready_value, ready),
+            (self.dashboard_attention_summary, self.dashboard_attention_value, attention),
+        )
+        for chip, value_label, count in summaries:
+            value_label.setText(str(count))
+            chip.setAccessibleName(f"{value_label.accessibleName()}: {count}")
 
     def _set_status(self, message: str, tone: str) -> None:
         self.status_label.setText(message)

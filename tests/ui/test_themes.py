@@ -19,6 +19,10 @@ def test_each_theme_builds_semantic_component_styles() -> None:
         assert "#deviceMetricsPanel" in stylesheet
         assert "#fleetChipLabel" in stylesheet
         assert "#fleetChipValue" in stylesheet
+        assert "#fleetStatusChip" in stylesheet
+        assert '#fleetStatusChip[tone="connected"]' in stylesheet
+        assert '#fleetStatusChip[tone="ready"]' in stylesheet
+        assert '#fleetStatusChip[tone="attention"]' in stylesheet
         assert THEMES[name].accent in stylesheet
 
 

@@ -124,6 +124,41 @@ def test_dashboard_toolbar_is_compact_and_keeps_actions(qtbot: QtBot) -> None:
     assert window.dashboard_open_devices_button.text() == "Devices"
 
 
+def test_dashboard_summaries_use_accessible_semantic_chips(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    chips = [
+        (
+            window.dashboard_connected_summary,
+            "connected",
+            window.dashboard_connected_label,
+            window.dashboard_connected_value,
+        ),
+        (
+            window.dashboard_ready_summary,
+            "ready",
+            window.dashboard_ready_label,
+            window.dashboard_ready_value,
+        ),
+        (
+            window.dashboard_attention_summary,
+            "attention",
+            window.dashboard_attention_label,
+            window.dashboard_attention_value,
+        ),
+    ]
+    for chip, tone, label, value in chips:
+        assert chip.objectName() == "fleetStatusChip"
+        assert chip.property("tone") == tone
+        assert chip.isAncestorOf(label)
+        assert chip.isAncestorOf(value)
+        assert label.text()
+        assert label.accessibleName()
+        assert value.text() == "0"
+        assert value.accessibleName()
+
+
 @pytest.mark.parametrize("theme", list(ThemeName))
 def test_dashboard_toolbar_children_fit_at_minimum_window_size(
     qtbot: QtBot, theme: ThemeName
@@ -132,13 +167,14 @@ def test_dashboard_toolbar_children_fit_at_minimum_window_size(
     qtbot.addWidget(window)
     window.resize(window.minimumSize())
     window.apply_theme(theme, persist=False)
+    window._set_dashboard_summary(999, 999, 999)
     window.show()
     qtbot.waitExposed(window)
 
     children = [
-        window.dashboard_connected_label,
-        window.dashboard_ready_label,
-        window.dashboard_attention_label,
+        window.dashboard_connected_summary,
+        window.dashboard_ready_summary,
+        window.dashboard_attention_summary,
         window.dashboard_refresh_button,
         window.dashboard_open_devices_button,
     ]

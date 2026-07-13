@@ -47,9 +47,9 @@ def test_dashboard_summary_and_wall_follow_one_device_snapshot(qtbot: QtBot) -> 
 
     assert signal.count() == 1
     assert signal.at(0) == [devices]
-    assert window.dashboard_connected_label.text() == "2 connected"
-    assert window.dashboard_ready_label.text() == "2 ready"
-    assert window.dashboard_attention_label.text() == "0 attention"
+    assert window.dashboard_connected_value.text() == "2"
+    assert window.dashboard_ready_value.text() == "2"
+    assert window.dashboard_attention_value.text() == "0"
     assert window.dashboard_control_wall.card_count == 2
 
 
@@ -63,9 +63,9 @@ def test_discovery_error_clears_dashboard_once(qtbot: QtBot) -> None:
 
     assert signal.count() == 1
     assert signal.at(0) == [[]]
-    assert window.dashboard_connected_label.text() == "0 connected"
-    assert window.dashboard_ready_label.text() == "0 ready"
-    assert window.dashboard_attention_label.text() == "0 attention"
+    assert window.dashboard_connected_value.text() == "0"
+    assert window.dashboard_ready_value.text() == "0"
+    assert window.dashboard_attention_value.text() == "0"
     assert window.dashboard_control_wall.card_count == 0
 
 
