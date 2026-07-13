@@ -1,8 +1,12 @@
+from itertools import pairwise
+
+import pytest
 from PySide6.QtWidgets import QAbstractItemView
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.ui.main_window import MainWindow
+from toksobot.ui.themes import ThemeName
 
 
 def test_window_device_table_is_read_only(qtbot: QtBot) -> None:
@@ -116,5 +120,30 @@ def test_dashboard_toolbar_is_compact_and_keeps_actions(qtbot: QtBot) -> None:
 
     assert window.dashboard_toolbar.objectName() == "dashboardFleetToolbar"
     assert window.dashboard_toolbar.maximumHeight() <= 58
-    assert window.dashboard_refresh_button.text() == "Refresh Devices"
-    assert window.dashboard_open_devices_button.text() == "Open Devices"
+    assert window.dashboard_refresh_button.text() == "Refresh"
+    assert window.dashboard_open_devices_button.text() == "Devices"
+
+
+@pytest.mark.parametrize("theme", list(ThemeName))
+def test_dashboard_toolbar_children_fit_at_minimum_window_size(
+    qtbot: QtBot, theme: ThemeName
+) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(window.minimumSize())
+    window.apply_theme(theme, persist=False)
+    window.show()
+    qtbot.waitExposed(window)
+
+    children = [
+        window.dashboard_connected_label,
+        window.dashboard_ready_label,
+        window.dashboard_attention_label,
+        window.dashboard_refresh_button,
+        window.dashboard_open_devices_button,
+    ]
+    for child in children:
+        assert child.width() >= child.sizeHint().width()
+
+    for left, right in pairwise(children):
+        assert left.geometry().right() < right.geometry().left()
