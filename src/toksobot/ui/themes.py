@@ -140,6 +140,12 @@ def build_stylesheet(name: ThemeName) -> str:
     QLabel#statusSuccess {{ color: {palette.success}; font-weight: 650; }}
     QLabel#statusWarning {{ color: {palette.warning}; font-weight: 650; }}
     QLabel#statusError {{ color: {palette.danger}; font-weight: 650; }}
+    QLabel#deviceStatus {{ color: {palette.text_muted}; }}
+    QLabel#deviceStatus[tone="success"] {{ color: {palette.success}; }}
+    QLabel#deviceStatus[tone="warning"] {{ color: {palette.warning}; }}
+    QLabel#deviceStatus[tone="error"] {{ color: {palette.danger}; }}
+    QLabel#emptyState {{ color: {palette.text_muted}; font-size: 12pt; font-weight: 650; }}
+    QLabel#emptyState[tone="error"] {{ color: {palette.danger}; }}
     QPushButton {{
         min-height: 38px;
         padding: 0 16px;

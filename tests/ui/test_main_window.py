@@ -26,6 +26,9 @@ def test_window_renders_device_rows_and_summary(qtbot: QtBot) -> None:
     assert window.device_table.item(0, 1).text() == "SM A546E"
     assert window.device_table.item(1, 3).text() == "unauthorized"
     assert window.status_label.text() == "2 device(s) detected · 1 ready"
+    assert window.connected_metric.value_label.text() == "2"
+    assert window.ready_metric.value_label.text() == "1"
+    assert window.attention_metric.value_label.text() == "1"
 
 
 def test_window_shows_discovery_error(qtbot: QtBot) -> None:
@@ -53,3 +56,36 @@ def test_window_wifi_error_preserves_current_fleet(qtbot: QtBot) -> None:
     assert window.device_table.rowCount() == 1
     assert window.device_table.item(0, 0).text() == "USB-1"
     assert window.status_label.text() == "Wi-Fi connection failed: connection refused"
+
+
+def test_window_distinguishes_empty_fleet_from_discovery_error(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    window.set_devices([])
+
+    assert window.empty_state.text() == "No Android devices detected"
+    assert window.device_table.isHidden()
+    assert window.empty_state.property("tone") == "neutral"
+
+    window.show_discovery_error("ADB unavailable")
+
+    assert window.empty_state.text() == "Device discovery failed"
+    assert window.empty_state.property("tone") == "error"
+    assert window.toast.text() == "Discovery failed: ADB unavailable"
+    assert window.toast.property("tone") == "error"
+
+
+def test_window_wifi_busy_state_updates_button_copy(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    window.set_wifi_connecting(True)
+
+    assert not window.connect_wifi_button.isEnabled()
+    assert window.connect_wifi_button.text() == "Connecting..."
+
+    window.set_wifi_connecting(False)
+
+    assert window.connect_wifi_button.isEnabled()
+    assert window.connect_wifi_button.text() == "Connect Wi-Fi"

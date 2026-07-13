@@ -262,7 +262,8 @@ class MainWindow(QMainWindow):
         wifi_row.addWidget(self.connect_wifi_button)
         connection_layout.addLayout(wifi_row)
         self.status_label = QLabel("Device discovery has not run")
-        self.status_label.setObjectName("mutedText")
+        self.status_label.setObjectName("deviceStatus")
+        self.status_label.setProperty("tone", "neutral")
         connection_layout.addWidget(self.status_label)
         layout.addWidget(connection_card)
 
@@ -280,7 +281,14 @@ class MainWindow(QMainWindow):
         self.device_table.verticalHeader().setVisible(False)
         self.device_table.setHorizontalHeaderLabels(["Device", "Model", "Connection", "State"])
         self.device_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.empty_state = QLabel("No Android devices detected")
+        self.empty_state.setObjectName("emptyState")
+        self.empty_state.setProperty("tone", "neutral")
+        self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_state.setMinimumHeight(190)
+        self.empty_state.hide()
         table_layout.addWidget(self.device_table)
+        table_layout.addWidget(self.empty_state)
         layout.addWidget(table_card, 1)
         return page
 
@@ -323,7 +331,8 @@ class MainWindow(QMainWindow):
     def _request_wifi_connection(self) -> None:
         endpoint = self.wifi_endpoint.text().strip()
         if not endpoint:
-            self.status_label.setText("Enter a Wi-Fi endpoint in IPv4:port format")
+            self._set_status("Enter a Wi-Fi endpoint in IPv4:port format", "warning")
+            self.toast.show_message("Enter a Wi-Fi endpoint in IPv4:port format", "warning")
             return
         self.connect_wifi_requested.emit(endpoint)
 
@@ -335,17 +344,51 @@ class MainWindow(QMainWindow):
                 self.device_table.setItem(row, column, QTableWidgetItem(value))
 
         ready = sum(device.state is DeviceState.ONLINE for device in devices)
-        self.status_label.setText(f"{len(devices)} device(s) detected · {ready} ready")
+        connected = len(devices)
+        attention = connected - ready
+        self.connected_metric.set_value(str(connected))
+        self.ready_metric.set_value(str(ready))
+        self.attention_metric.set_value(str(attention))
+        self._set_status(f"{connected} device(s) detected · {ready} ready", "success")
+        if devices:
+            self.empty_state.hide()
+            self.device_table.show()
+        else:
+            self._show_empty_state("No Android devices detected", "neutral")
 
     def show_discovery_error(self, message: str) -> None:
         self.device_table.setRowCount(0)
-        self.status_label.setText(f"Discovery failed: {message}")
+        self.connected_metric.set_value("0")
+        self.ready_metric.set_value("0")
+        self.attention_metric.set_value("0")
+        rendered = f"Discovery failed: {message}"
+        self._set_status(rendered, "error")
+        self._show_empty_state("Device discovery failed", "error")
+        self.toast.show_message(rendered, "error")
 
     def show_wifi_error(self, message: str) -> None:
-        self.status_label.setText(f"Wi-Fi connection failed: {message}")
+        rendered = f"Wi-Fi connection failed: {message}"
+        self._set_status(rendered, "error")
+        self.toast.show_message(rendered, "error")
 
     def show_connection_success(self, message: str) -> None:
-        self.status_label.setText(message)
+        self._set_status(message, "success")
+        self.toast.show_message(message, "success")
 
     def set_wifi_connecting(self, connecting: bool) -> None:
         self.connect_wifi_button.setEnabled(not connecting)
+        self.connect_wifi_button.setText("Connecting..." if connecting else "Connect Wi-Fi")
+
+    def _show_empty_state(self, message: str, tone: str) -> None:
+        self.empty_state.setText(message)
+        self.empty_state.setProperty("tone", tone)
+        self.empty_state.style().unpolish(self.empty_state)
+        self.empty_state.style().polish(self.empty_state)
+        self.device_table.hide()
+        self.empty_state.show()
+
+    def _set_status(self, message: str, tone: str) -> None:
+        self.status_label.setText(message)
+        self.status_label.setProperty("tone", tone)
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
