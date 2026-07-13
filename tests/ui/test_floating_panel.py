@@ -1,4 +1,4 @@
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPoint, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPoint, QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication, QWidget
@@ -98,7 +98,7 @@ def test_open_without_frame_clears_previous_device_preview(qtbot: QtBot) -> None
     assert panel.controller.screen_surface.content_aspect_ratio is None
 
 
-def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) -> None:
+def test_balanced_controller_chrome_fits_panel_under_every_theme(qtbot: QtBot) -> None:
     for theme in ThemeName:
         workspace = shown_workspace(qtbot)
         workspace.setStyleSheet(build_stylesheet(theme))
@@ -121,7 +121,7 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
         )
         navigation_buttons = tuple(button for button, _description in navigation_actions)
 
-        assert panel.width() <= 340
+        assert 380 <= panel.width() <= 460
         assert panel.minimumSizeHint().width() <= panel.width()
         assert controller.alias_label.isVisibleTo(panel)
         assert controller.alias_label.width() > 0
@@ -133,8 +133,7 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             assert button.isVisibleTo(panel)
             assert button.accessibleName() == description
             assert button.toolTip() == description
-            assert button.width() >= 32
-            assert button.height() >= 32
+            assert button.size() == QSize(28, 28)
             button_rect = button.rect().translated(
                 button.mapTo(controller, QPoint(0, 0))
             )
@@ -155,8 +154,7 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             assert button.isVisibleTo(panel)
             assert button.accessibleName() == description
             assert button.toolTip() == description
-            assert button.width() >= 32
-            assert button.height() >= 32
+            assert button.size() == QSize(54, 54)
             assert button.width() >= button.sizeHint().width()
             button_rect = button.rect().translated(
                 button.mapTo(controller, QPoint(0, 0))
@@ -172,6 +170,67 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
                 )
                 for other in navigation_buttons[index + 1 :]
             )
+
+
+def test_balanced_panel_chrome_and_resize_grip(qtbot: QtBot) -> None:
+    workspace = shown_workspace(qtbot, 1000, 800)
+    panel = FloatingFocusPanel(workspace)
+
+    panel.open_for("Phone 01", fake_png(1080, 2400))
+    QApplication.processEvents()
+
+    assert 380 <= panel.width() <= 460
+    assert panel.controller.top_bar.height() == 36
+    assert panel.controller.status_bar.height() == 22
+    assert panel.controller.side_toolbar.width() == 58
+    assert panel.controller.reconnect_button.size() == QSize(28, 28)
+    assert panel.controller.screenshot_button.size() == QSize(28, 28)
+    assert panel.controller.close_button.size() == QSize(28, 28)
+    assert panel.controller.home_button.size() == QSize(54, 54)
+    assert panel.resize_grip.isVisibleTo(workspace)
+    assert panel.resize_grip.accessibleName() == "Resize phone control panel"
+
+
+def test_manual_panel_size_survives_workspace_resize_and_reopen(qtbot: QtBot) -> None:
+    workspace = shown_workspace(qtbot, 1000, 850)
+    panel = FloatingFocusPanel(workspace)
+    panel.open_for("Phone 01", fake_png())
+    panel.resize(430, 690)
+    QApplication.processEvents()
+
+    workspace.resize(940, 790)
+    QApplication.processEvents()
+    panel.close_panel()
+    panel.open_for("Phone 01", fake_png())
+    QApplication.processEvents()
+
+    assert panel.size() == QSize(430, 690)
+    assert_inside_workspace(panel, workspace)
+
+
+def test_resize_grip_changes_panel_size_without_leaving_workspace(qtbot: QtBot) -> None:
+    workspace = shown_workspace(qtbot, 1100, 900)
+    panel = FloatingFocusPanel(workspace)
+    panel.open_for("Phone 01", fake_png())
+    panel.move_clamped(QPoint(80, 40))
+    QApplication.processEvents()
+    start = panel.size()
+
+    qtbot.mousePress(
+        panel.resize_grip,
+        Qt.MouseButton.LeftButton,
+        pos=panel.resize_grip.rect().center(),
+    )
+    qtbot.mouseMove(panel.resize_grip, panel.resize_grip.rect().center() + QPoint(45, 35))
+    qtbot.mouseRelease(
+        panel.resize_grip,
+        Qt.MouseButton.LeftButton,
+        pos=panel.resize_grip.rect().center() + QPoint(45, 35),
+    )
+
+    assert panel.width() > start.width()
+    assert panel.height() > start.height()
+    assert_inside_workspace(panel, workspace)
 
 
 def test_move_clamped_keeps_every_edge_inside_workspace(qtbot: QtBot) -> None:
@@ -222,7 +281,7 @@ def test_small_workspace_never_produces_negative_or_out_of_bounds_geometry(
 def test_left_drag_uses_only_header_and_does_not_leak_to_workspace(qtbot: QtBot) -> None:
     workspace = MouseTrackingWorkspace()
     qtbot.addWidget(workspace)
-    workspace.resize(900, 700)
+    workspace.resize(900, 900)
     workspace.show()
     panel = FloatingFocusPanel(workspace)
     panel.open_for("Phone 04")

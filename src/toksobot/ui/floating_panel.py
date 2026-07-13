@@ -1,5 +1,5 @@
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QMouseEvent, QResizeEvent
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
 
 from toksobot.ui.device_preview import FocusController
@@ -42,20 +42,67 @@ class FloatingPanelHeader(QFrame):
         event.accept()
 
 
+class PanelResizeGrip(QFrame):
+    """Bottom-right resize handle for an in-workspace child panel."""
+
+    def __init__(self, panel: "FloatingFocusPanel") -> None:
+        super().__init__(panel)
+        self._panel = panel
+        self._press_global_position: QPoint | None = None
+        self._press_size: QSize | None = None
+        self.setObjectName("panelResizeGrip")
+        self.setAccessibleName("Resize phone control panel")
+        self.setFixedSize(16, 16)
+        self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self.setMouseTracking(True)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() is not Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        self._press_global_position = event.globalPosition().toPoint()
+        self._press_size = self._panel.size()
+        event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._press_global_position is None or self._press_size is None:
+            super().mouseMoveEvent(event)
+            return
+        delta = event.globalPosition().toPoint() - self._press_global_position
+        self._panel.resize_user_clamped(
+            QSize(
+                self._press_size.width() + delta.x(),
+                self._press_size.height() + delta.y(),
+            )
+        )
+        event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() is not Qt.MouseButton.LeftButton:
+            super().mouseReleaseEvent(event)
+            return
+        self._press_global_position = None
+        self._press_size = None
+        event.accept()
+
+
 class FloatingFocusPanel(QFrame):
     """Reusable phone controller that floats inside its workspace parent."""
 
     closed = Signal()
 
-    _DEFAULT_HEIGHT = 720
+    _DEFAULT_WIDTH = 410
+    _DEFAULT_HEIGHT = 760
     _EDGE_MARGIN = 8
     _DEFAULT_SCREEN_ASPECT = 9 / 19.5
-    _FIXED_CHROME_HEIGHT = 8 + 42 + 24
-    _TOOLBAR_WIDTH = 48
+    _FIXED_CHROME_HEIGHT = 8 + 36 + 22
+    _TOOLBAR_WIDTH = 58
 
     def __init__(self, workspace: QWidget) -> None:
         super().__init__(workspace, Qt.WindowType.Widget)
         self._workspace = workspace
+        self._resizing_internally = False
+        self._user_size: QSize | None = None
         self.setObjectName("floatingFocusPanel")
         self.setAccessibleName("Floating phone control panel")
 
@@ -74,6 +121,9 @@ class FloatingFocusPanel(QFrame):
         self.controller.screen_surface.aspect_ratio_changed.connect(
             lambda _ratio: self._resize_to_workspace()
         )
+
+        self.resize_grip = PanelResizeGrip(self)
+        self.resize_grip.raise_()
 
         self.controller.close_requested.connect(self.close_panel)
         self._workspace.installEventFilter(self)
@@ -105,7 +155,26 @@ class FloatingFocusPanel(QFrame):
         self.move(x, y)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(180, 300)
+        return QSize(240, 420)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if not self._resizing_internally and self.isVisible():
+            self._user_size = event.size()
+        self._position_resize_grip()
+
+    def resize_user_clamped(self, requested: QSize) -> None:
+        area = self._workspace.contentsRect()
+        maximum_width = max(1, area.right() - self.x() + 1)
+        maximum_height = max(1, area.bottom() - self.y() + 1)
+        minimum_width = min(self.minimumSizeHint().width(), maximum_width)
+        minimum_height = min(self.minimumSizeHint().height(), maximum_height)
+        size = QSize(
+            min(max(requested.width(), minimum_width), maximum_width),
+            min(max(requested.height(), minimum_height), maximum_height),
+        )
+        self._user_size = size
+        self._resize_internal(size)
 
     def close_panel(self) -> None:
         if self.isHidden():
@@ -125,15 +194,42 @@ class FloatingFocusPanel(QFrame):
         area = self._workspace.contentsRect()
         available_width = max(1, area.width() - self._EDGE_MARGIN * 2)
         available_height = max(1, area.height() - self._EDGE_MARGIN * 2)
-        height = min(self._DEFAULT_HEIGHT, max(1, available_height - 48))
-        body_height = max(1, height - self._FIXED_CHROME_HEIGHT)
-        ratio = (
-            self.controller.screen_surface.content_aspect_ratio
-            or self._DEFAULT_SCREEN_ASPECT
+        if self._user_size is None:
+            height = min(self._DEFAULT_HEIGHT, available_height)
+            body_height = max(1, height - self._FIXED_CHROME_HEIGHT)
+            ratio = (
+                self.controller.screen_surface.content_aspect_ratio
+                or self._DEFAULT_SCREEN_ASPECT
+            )
+            requested = QSize(
+                max(
+                    self._DEFAULT_WIDTH,
+                    round(body_height * ratio) + self._TOOLBAR_WIDTH,
+                ),
+                height,
+            )
+        else:
+            requested = self._user_size
+        size = QSize(
+            min(max(1, requested.width()), available_width),
+            min(max(1, requested.height()), available_height),
         )
-        width = min(
-            available_width,
-            max(180, round(body_height * ratio) + self._TOOLBAR_WIDTH),
-        )
-        self.resize(width, height)
+        self._resize_internal(size)
         self.move_clamped(self.pos())
+
+    def _resize_internal(self, size: QSize) -> None:
+        self._resizing_internally = True
+        try:
+            self.resize(size)
+        finally:
+            self._resizing_internally = False
+        self._position_resize_grip()
+
+    def _position_resize_grip(self) -> None:
+        if not hasattr(self, "resize_grip"):
+            return
+        self.resize_grip.move(
+            max(0, self.width() - self.resize_grip.width()),
+            max(0, self.height() - self.resize_grip.height()),
+        )
+        self.resize_grip.raise_()

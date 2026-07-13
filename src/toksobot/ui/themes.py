@@ -263,21 +263,24 @@ def build_stylesheet(name: ThemeName) -> str:
         border-left: 1px solid {palette.border};
     }}
     QPushButton#focusHeaderAction {{
-        min-width: 38px;
-        max-width: 40px;
+        min-width: 28px;
+        max-width: 28px;
+        min-height: 28px;
+        max-height: 28px;
         padding: 0;
+        border: none;
     }}
     QPushButton#focusNavigationAction {{
-        min-width: 44px;
-        max-width: 44px;
-        min-height: 48px;
-        max-height: 48px;
+        min-width: 54px;
+        max-width: 54px;
+        min-height: 54px;
+        max-height: 54px;
         padding: 0;
         border: none;
         border-radius: 4px;
         background-color: transparent;
         color: {palette.text_muted};
-        font-size: 7pt;
+        font-size: 8pt;
     }}
     QPushButton#focusNavigationAction:hover {{
         color: {palette.text};
