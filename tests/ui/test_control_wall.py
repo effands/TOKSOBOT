@@ -107,11 +107,13 @@ def test_compact_badge_style_uses_each_theme_palette() -> None:
     for theme in ThemeName:
         stylesheet = build_stylesheet(theme)
         palette = THEMES[theme]
+        badge_rule = stylesheet.split("QLabel#deviceNumberBadge {", 1)[1].split(
+            "}", 1
+        )[0]
 
-        assert "QLabel#deviceNumberBadge" in stylesheet
-        assert f"color: {palette.accent};" in stylesheet
-        assert f"background-color: {palette.accent_soft};" in stylesheet
-        assert f"border: 1px solid {palette.border_strong};" in stylesheet
+        assert f"color: {palette.accent};" in badge_rule
+        assert f"background-color: {palette.accent_soft};" in badge_rule
+        assert f"border: 1px solid {palette.border_strong};" in badge_rule
 
 
 def test_wall_blank_canvas_uses_each_theme_background(qtbot: QtBot) -> None:

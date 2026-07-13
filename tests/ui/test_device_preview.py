@@ -1,10 +1,11 @@
+import pytest
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMargins, QPoint, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from toksobot.screens.models import StreamMode
+from toksobot.screens.models import PointerAction, StreamMode
 from toksobot.ui.device_preview import DevicePreviewCard, FocusController
 
 
@@ -93,19 +94,33 @@ def test_one_click_anywhere_requests_focus_without_android_command(qtbot: QtBot)
     assert commands.count() == 0
 
 
-def test_double_click_does_not_duplicate_focus_request(qtbot: QtBot) -> None:
+def test_real_double_click_sequence_requests_focus_once_without_command(
+    qtbot: QtBot,
+) -> None:
     card = DevicePreviewCard("Phone 01")
     qtbot.addWidget(card)
     card.show()
     focus = QSignalSpy(card.focus_requested)
+    commands = QSignalSpy(card.command_requested)
+    position = card.screen_surface.rect().center()
 
+    qtbot.mousePress(
+        card.screen_surface, Qt.MouseButton.LeftButton, pos=position
+    )
+    qtbot.mouseRelease(
+        card.screen_surface, Qt.MouseButton.LeftButton, pos=position
+    )
     qtbot.mouseDClick(
         card.screen_surface,
         Qt.MouseButton.LeftButton,
-        pos=card.screen_surface.rect().center(),
+        pos=position,
+    )
+    qtbot.mouseRelease(
+        card.screen_surface, Qt.MouseButton.LeftButton, pos=position
     )
 
     assert focus.count() == 1
+    assert commands.count() == 0
 
 
 def test_click_on_compact_card_frame_requests_focus_once(qtbot: QtBot) -> None:
@@ -115,6 +130,21 @@ def test_click_on_compact_card_frame_requests_focus_once(qtbot: QtBot) -> None:
     focus = QSignalSpy(card.focus_requested)
 
     qtbot.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(0, 0))
+
+    assert focus.count() == 1
+
+
+def test_real_double_click_on_card_frame_requests_focus_once(qtbot: QtBot) -> None:
+    card = DevicePreviewCard("Phone 01")
+    qtbot.addWidget(card)
+    card.show()
+    focus = QSignalSpy(card.focus_requested)
+    position = QPoint(0, 0)
+
+    qtbot.mousePress(card, Qt.MouseButton.LeftButton, pos=position)
+    qtbot.mouseRelease(card, Qt.MouseButton.LeftButton, pos=position)
+    qtbot.mouseDClick(card, Qt.MouseButton.LeftButton, pos=position)
+    qtbot.mouseRelease(card, Qt.MouseButton.LeftButton, pos=position)
 
     assert focus.count() == 1
 
@@ -145,3 +175,23 @@ def test_focus_controller_exposes_android_navigation(qtbot: QtBot) -> None:
     controller.home_button.click()
 
     assert commands.count() == 1
+
+
+def test_focus_controller_screen_remains_interactive(qtbot: QtBot) -> None:
+    controller = FocusController()
+    qtbot.addWidget(controller)
+    controller.screen_surface.resize(300, 300)
+    controller.screen_surface.set_frame(fake_png())
+    commands = QSignalSpy(controller.command_requested)
+
+    qtbot.mouseClick(
+        controller.screen_surface,
+        Qt.MouseButton.LeftButton,
+        pos=controller.screen_surface.rect().center(),
+    )
+
+    assert commands.count() == 2
+    assert commands.at(0)[0].action is PointerAction.DOWN
+    assert commands.at(1)[0].action is PointerAction.UP
+    assert commands.at(0)[0].x == pytest.approx(0.5, abs=0.01)
+    assert commands.at(0)[0].y == pytest.approx(0.5, abs=0.01)

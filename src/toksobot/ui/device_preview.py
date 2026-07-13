@@ -72,6 +72,7 @@ class ScreenSurface(QWidget):
         if event.button() is not Qt.MouseButton.LeftButton:
             return
         if not self._interactive:
+            self.focus_requested.emit()
             event.accept()
             return
         point = self._normalized(event)
@@ -82,6 +83,7 @@ class ScreenSurface(QWidget):
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if not self._interactive:
+            event.accept()
             return
         if not self._pointer_active:
             return
@@ -92,7 +94,6 @@ class ScreenSurface(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if not self._interactive:
             if event.button() is Qt.MouseButton.LeftButton:
-                self.focus_requested.emit()
                 event.accept()
             return
         if event.button() is not Qt.MouseButton.LeftButton or not self._pointer_active:
@@ -103,6 +104,10 @@ class ScreenSurface(QWidget):
             self.command_requested.emit(PointerCommand(PointerAction.UP, *point))
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if not self._interactive:
+            if event.button() is Qt.MouseButton.LeftButton:
+                event.accept()
+            return
         if event.button() is Qt.MouseButton.LeftButton:
             self.focus_requested.emit()
             event.accept()
@@ -173,20 +178,19 @@ class DevicePreviewCard(QFrame):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
+            self.focus_requested.emit()
             event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
-            self.focus_requested.emit()
             event.accept()
             return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
-            self.focus_requested.emit()
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
