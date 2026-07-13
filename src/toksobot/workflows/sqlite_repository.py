@@ -24,7 +24,7 @@ from toksobot.workflows.repositories import (
     _mapping,
     _text,
 )
-from toksobot.workflows.validation import validate_workflow
+from toksobot.workflows.validation import reachable_node_ids, validate_workflow
 from toksobot.workflows.values import validate_path
 
 _SCHEMA = """
@@ -296,6 +296,15 @@ def _initial_variables(value: object) -> Mapping[str, JsonValue]:
     return frozen
 
 
+def _validate_reachable_current_node(
+    definition: WorkflowDefinition, current_node: str
+) -> None:
+    if current_node not in definition.nodes:
+        raise ValueError("current_node does not exist in workflow definition")
+    if current_node not in reachable_node_ids(definition):
+        raise ValueError("current_node must be reachable from the workflow entry node")
+
+
 def _run_from_row(run_id: str, row: tuple[Any, ...]) -> WorkflowRun:
     try:
         return WorkflowRun(
@@ -524,8 +533,7 @@ class SQLiteWorkflowRepository:
             if definition_row is None:
                 raise KeyError((row[0], row[1]))
             definition = _definition_from_json(definition_row[0], row[0], row[1])
-            if current_node not in definition.nodes:
-                raise ValueError("current_node does not exist in workflow definition")
+            _validate_reachable_current_node(definition, current_node)
             try:
                 merged = dict(_mapping(json.loads(row[4]), "variables"))
             except (ValueError, TypeError, json.JSONDecodeError) as error:
@@ -635,8 +643,7 @@ class SQLiteWorkflowRepository:
             if definition_row is None:
                 raise KeyError((row[0], row[1]))
             definition = _definition_from_json(definition_row[0], row[0], row[1])
-            if current_node not in definition.nodes:
-                raise ValueError("current_node does not exist in workflow definition")
+            _validate_reachable_current_node(definition, current_node)
             merged = dict(old_run.variables)
             merged.update(additions)
             now = _utc_now()

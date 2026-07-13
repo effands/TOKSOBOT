@@ -27,6 +27,8 @@ all paths, and converts retry-schedule overflow into a privacy-safe durable fail
 claim left behind.
 New runs are also constrained to the pinned template entry node, and control validation is iterative
 for deep generated graphs.
+Checkpoint and atomic state/event mutations reject any target node that is not reachable from that
+same pinned entry.
 
 The milestone acceptance gate is satisfied, including a real Windows GUI smoke test.
 

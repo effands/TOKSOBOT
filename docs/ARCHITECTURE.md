@@ -58,6 +58,8 @@ and every SQLite operation explicitly closes its connection after commit or roll
 New queued runs must start at their pinned definition's entry node, preventing callers from jumping
 into unrelated unreachable graph fragments. Control-graph validation uses iterative traversal so
 large generated templates do not depend on Python's recursion limit.
+The same entry reachability invariant is enforced transactionally by every repository API that can
+change `current_node`; status-only and event-only mutations cannot redirect execution.
 
 ## Device modules and boundaries
 

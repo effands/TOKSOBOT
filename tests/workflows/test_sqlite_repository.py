@@ -120,6 +120,44 @@ def test_create_run_must_start_at_definition_entry_node(tmp_path: Path) -> None:
         repository.create_run("run", "entry-only", 1, "spin", {"approved": True})
 
 
+@pytest.mark.parametrize("api", ["checkpoint", "transition"])
+def test_run_mutations_reject_unreachable_current_node(tmp_path: Path, api: str) -> None:
+    repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")
+    workflow = WorkflowDefinition(
+        workflow_id="reachable-only",
+        name="Reachable only",
+        version=1,
+        entry_node="end",
+        nodes={
+            "end": EndNode(id="end"),
+            "spin": ConditionNode(
+                id="spin",
+                condition=Condition("approved", "equals", True),
+                when_true="spin",
+                when_false="spin",
+            ),
+        },
+    )
+    repository.save_definition(workflow)
+    queued = repository.create_run("run", "reachable-only", 1, "end", {})
+
+    with pytest.raises(ValueError, match="reachable"):
+        if api == "checkpoint":
+            repository.checkpoint("run", queued.revision, "spin", RunStatus.RUNNING, {})
+        else:
+            repository.transition_with_event(
+                "run",
+                queued.revision,
+                "spin",
+                RunStatus.RUNNING,
+                {},
+                "unsafe",
+                {},
+            )
+
+    assert repository.get_run("run") == queued
+
+
 @pytest.mark.parametrize("bad_path", ["bad..path", "bad\\q", "bad\\"])
 def test_save_preflights_paths_before_inserting(tmp_path: Path, bad_path: str) -> None:
     repository = SQLiteWorkflowRepository(tmp_path / "workflow.db")

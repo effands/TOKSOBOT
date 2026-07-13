@@ -35,6 +35,19 @@ def _routes(node: object) -> tuple[str, ...]:
     return ()
 
 
+def reachable_node_ids(workflow: WorkflowDefinition) -> frozenset[str]:
+    """Return every node reachable from the definition entry through declared routes."""
+    reachable: set[str] = set()
+    pending = [workflow.entry_node]
+    while pending:
+        node_id = pending.pop()
+        if node_id in reachable or node_id not in workflow.nodes:
+            continue
+        reachable.add(node_id)
+        pending.extend(_routes(workflow.nodes[node_id]))
+    return frozenset(reachable)
+
+
 def validate_workflow(workflow: WorkflowDefinition) -> None:
     """Validate the Task 3 structural graph contract or raise all errors."""
     errors: list[str] = []

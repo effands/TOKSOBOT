@@ -479,6 +479,20 @@ Fresh post-hardening verification:
 - `git diff --check` - exit code 0 (line-ending conversion warnings only).
 - `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
 
+The second re-review traced the same invariant through later public mutation APIs: a caller could
+create a safe run and then redirect `checkpoint()` or `transition_with_event()` to an unrelated
+cycle. A shared iterative reachability helper now guards every repository operation that changes
+`current_node`, inside the same transaction as the revision check and state/event write. Focused
+regressions verify both APIs reject the target and roll back without changing the queued run.
+
+Fresh third-re-review verification:
+
+- `$env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `287 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 19 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- `python -m pip wheel . --no-deps --wheel-dir dist` - built the 0.2.0 wheel successfully.
+
 The first hardening re-review found that an otherwise unreachable cycle could still be selected via
 the public `create_run(current_node=...)` argument, and that recursive validation could exceed
 Python's recursion limit on a long acyclic template. New runs now require `current_node` to equal the
