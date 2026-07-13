@@ -103,8 +103,8 @@ Runtime construction now rejects booleans/floats for exact integer fields, non-r
 policy values, blank lexical fields and mapping keys, invalid condition operators, non-node mapping
 values, and user input/metadata keys beginning with `_engine`. `schema_version` defaults to `1` and
 is validated independently from the editable workflow template `version`. Mapping-backed action and
-workflow objects deliberately raise `TypeError` from `hash()` while retaining frozen equality. The
-milestone plan's Task 2 model contract and Task 8 documentation checklist were updated accordingly.
+workflow objects deliberately raise `TypeError` from `hash()`. The milestone plan's Task 2 model
+contract and Task 8 documentation checklist were updated accordingly.
 
 Fresh hardening verification:
 
@@ -127,7 +127,9 @@ supports exactly schema version 1 while leaving positive template versions indep
 
 `ActionNode` and `WorkflowDefinition` now have their class `__hash__` slot set to `None` after
 dataclass construction. Tests verify `hash()` raises, `collections.abc.Hashable` returns false, the
-class slot is `None`, and frozen equality remains unchanged.
+class slot is `None`. Direct self-review confirmed the unhashable decorator leaves the frozen
+dataclass-generated equality implementation in place; that equality detail is not claimed as an
+automated test result.
 
 Fresh second-review verification:
 
