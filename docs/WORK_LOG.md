@@ -1,5 +1,38 @@
 # Work log
 
+## 2026-07-13 - Focused device control contract review hardening
+
+Seven focused RED failures reproduced four review findings: compact cards exposed model tooltips,
+surviving aliases collided with new cards after `[A, B]` became `[B, C]`, focused control lacked
+truthful status/mode and visible group membership, and Reconnect did not restart a session. Semantic
+focus status/mode/group selectors were also absent.
+
+`DevicePreviewCard.set_alias()` now updates its accessibility name, compatibility alias, and numeric
+badge, while `ControlWall` reapplies unique ordered aliases on every snapshot and exposes no model
+tooltip. The focused controller presents only categorical privacy-safe status, explicit ADB fallback
+mode, and a visible accessible Group checkbox synchronized with the existing broadcast state.
+Successful frames set `Live`; errors display `Preview unavailable` without raw details. Screenshot
+is disabled with a truthful unavailable label.
+
+Reconnect now routes the focused alias-free serial internally to `ScreenFleetController`, which
+stores the desired device map, shuts down only the exact current session, and creates one
+replacement through the existing factories. Missing/unfocused targets and shutdown state are inert,
+and old callbacks remain blocked by session identity. No scrcpy transport, screenshot backend,
+platform automation, or broad density redesign was added.
+
+Fresh post-documentation verification:
+
+- Focused RED: `7 failed, 46 deselected`.
+- Focused GREEN: `7 passed, 46 deselected`.
+- Control Wall, device-preview, floating-panel, and theme suites: `66 passed`.
+- Complete UI suite: `119 passed`.
+- Full offscreen suite: `416 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+- Privacy scan: no non-test tooltip assignment from device model metadata; focused status rendering
+  uses categorical constants and discards raw callback messages.
+
 ## 2026-07-13 - Compact floating phone control Task 5 acceptance
 
 Task 5 began from clean implementation commit `ce7a498`. The pre-documentation gate forced this

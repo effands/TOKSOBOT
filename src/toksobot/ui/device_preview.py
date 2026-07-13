@@ -1,4 +1,4 @@
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -175,6 +175,13 @@ class DevicePreviewCard(QFrame):
     def set_frame(self, png_bytes: bytes) -> bool:
         return self.screen_surface.set_frame(png_bytes)
 
+    def set_alias(self, alias: str) -> None:
+        self.setAccessibleName(alias)
+        self.alias_label.setText(alias)
+        self.number_badge.setText(alias.rsplit(" ", 1)[-1])
+        self.number_badge.adjustSize()
+        self.number_badge.raise_()
+
     def set_mode(self, mode: StreamMode) -> None:
         del mode
 
@@ -238,7 +245,7 @@ class FocusController(QFrame):
         self.close_button = QPushButton("×")
         header_actions = (
             (self.reconnect_button, "Reconnect phone"),
-            (self.screenshot_button, "Capture phone screenshot"),
+            (self.screenshot_button, "Screenshot unavailable"),
             (self.close_button, "Close phone control"),
         )
         for button, description in header_actions:
@@ -250,6 +257,23 @@ class FocusController(QFrame):
         header.addWidget(self.screenshot_button)
         header.addWidget(self.close_button)
         layout.addLayout(header)
+
+        metadata = QHBoxLayout()
+        self.status_label = QLabel("Waiting for preview")
+        self.status_label.setObjectName("focusStatus")
+        metadata.addWidget(self.status_label, 1)
+        self.mode_badge = QLabel()
+        self.mode_badge.setObjectName("focusModeBadge")
+        metadata.addWidget(self.mode_badge)
+        self.group_checkbox = QCheckBox("Group")
+        self.group_checkbox.setObjectName("focusGroupControl")
+        self.group_checkbox.setAccessibleName("Include phone in group control")
+        layout.addLayout(metadata)
+        layout.addWidget(
+            self.group_checkbox, alignment=Qt.AlignmentFlag.AlignLeft
+        )
+        self.set_status("Waiting for preview")
+        self.set_mode(StreamMode.ADB_FALLBACK)
 
         self.screen_surface = ScreenSurface()
         self.screen_surface.setMinimumSize(180, 320)
@@ -288,9 +312,31 @@ class FocusController(QFrame):
         )
         self.close_button.clicked.connect(self.close_requested)
         self.reconnect_button.clicked.connect(self.reconnect_requested)
+        self.screenshot_button.setEnabled(False)
         self.screenshot_button.clicked.connect(self.screenshot_requested)
 
     def set_device(self, alias: str, png_bytes: bytes | None = None) -> None:
         self.alias_label.setText(alias)
         if png_bytes is not None:
             self.screen_surface.set_frame(png_bytes)
+
+    def set_status(self, text: str, *, error: bool = False) -> None:
+        self.status_label.setText(text)
+        self.status_label.setAccessibleName(f"Focused phone status: {text}")
+        self.status_label.setProperty("error", error)
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+
+    def set_mode(self, mode: StreamMode) -> None:
+        text = "PRIMARY" if mode is StreamMode.PRIMARY else "ADB FALLBACK"
+        description = "Primary" if mode is StreamMode.PRIMARY else "ADB fallback"
+        self.mode_badge.setText(text)
+        self.mode_badge.setAccessibleName(f"Transport mode: {description}")
+        self.mode_badge.setProperty("mode", mode.value)
+        self.mode_badge.style().unpolish(self.mode_badge)
+        self.mode_badge.style().polish(self.mode_badge)
+
+    def set_group_checked(self, checked: bool) -> None:
+        blocker = QSignalBlocker(self.group_checkbox)
+        self.group_checkbox.setChecked(checked)
+        del blocker

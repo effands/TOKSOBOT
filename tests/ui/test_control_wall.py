@@ -102,6 +102,36 @@ def test_wall_limits_preview_cards_to_ten(qtbot: QtBot) -> None:
     assert wall.card_count == 10
 
 
+def test_compact_card_does_not_expose_device_model_tooltip(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.set_devices([safe_device()])
+
+    assert wall.card_for("SAFE-1").toolTip() == ""
+
+
+def test_reconciliation_renumbers_survivors_and_new_cards_without_alias_collision(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    first = safe_device("SAFE-1")
+    survivor = safe_device("SAFE-2")
+    newcomer = safe_device("SAFE-3")
+    wall.set_devices([first, survivor])
+    wall.open_focus("SAFE-2")
+
+    wall.set_devices([survivor, newcomer])
+
+    survivor_card = wall.card_for("SAFE-2")
+    newcomer_card = wall.card_for("SAFE-3")
+    assert survivor_card.accessibleName() == "Phone 01"
+    assert survivor_card.number_badge.text() == "01"
+    assert newcomer_card.accessibleName() == "Phone 02"
+    assert newcomer_card.number_badge.text() == "02"
+    assert wall.floating_panel.controller.alias_label.text() == "Phone 01"
+
+
 def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
     wall = ControlWall()
     qtbot.addWidget(wall)
@@ -408,6 +438,45 @@ def test_focused_command_routes_once_to_selected_serial(qtbot: QtBot) -> None:
     assert requested.at(0) == ["SAFE-2", NavigationCommand(NavigationKey.HOME)]
 
 
+def test_focus_panel_tracks_safe_status_mode_and_group_state(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1000, 700)
+    wall.set_devices([safe_device("SAFE-1"), safe_device("SAFE-2")])
+    first_card = wall.card_for("SAFE-1")
+    first_card.group_checkbox.setChecked(True)
+    wall.show()
+
+    wall.open_focus("SAFE-1")
+    controller = wall.floating_panel.controller
+
+    assert controller.status_label.text() == "Waiting for preview"
+    assert controller.mode_badge.text() == "ADB FALLBACK"
+    assert controller.group_checkbox.isChecked()
+
+    controller.group_checkbox.setChecked(False)
+    assert not first_card.group_checkbox.isChecked()
+
+    wall.update_status(
+        "SAFE-1", "private transport detail must not be rendered", error=True
+    )
+    assert controller.status_label.text() == "Preview unavailable"
+    assert "private" not in controller.status_label.accessibleName().lower()
+    assert controller.status_label.property("error") is True
+
+    wall.update_frame(
+        "SAFE-1", ScreenFrame(fake_png(), ScreenSize(108, 192), 1, 1.0)
+    )
+    assert controller.status_label.text() == "Live"
+    assert controller.status_label.property("error") is False
+
+    wall.open_focus("SAFE-2")
+    assert not controller.group_checkbox.isChecked()
+    controller.group_checkbox.setChecked(True)
+    assert wall.card_for("SAFE-2").group_checkbox.isChecked()
+    assert not first_card.group_checkbox.isChecked()
+
+
 def test_close_focus_hides_panel_keeps_card_and_returns_keyboard_focus(
     qtbot: QtBot,
 ) -> None:
@@ -536,6 +605,50 @@ def test_replaced_same_serial_session_ignores_old_frame_callback(qtbot: QtBot) -
     old_session.frame_ready.emit(stale_frame, 0.8)
 
     assert wall.latest_frame("SAFE-1") == current_frame
+    controller.shutdown()
+
+
+def test_reconnect_button_restarts_only_focused_session_and_rejects_stale_frame(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    sessions: list[FakeSession] = []
+
+    def create_session(_transport: object) -> FakeSession:
+        session = FakeSession()
+        sessions.append(session)
+        return session
+
+    controller = ScreenFleetController(
+        wall,
+        transport_factory=lambda _device: object(),
+        session_factory=create_session,
+    )
+    devices = [safe_device("SAFE-1"), safe_device("SAFE-2")]
+    wall.set_devices(devices)
+    controller.set_devices(devices)
+    old_focused_session = sessions[1]
+    wall.open_focus("SAFE-2")
+
+    wall.floating_panel.controller.reconnect_button.click()
+
+    assert len(sessions) == 3
+    assert sessions[0].stopped is False
+    assert old_focused_session.stopped is True
+    replacement = sessions[2]
+    assert replacement.started is True
+
+    current_frame = ScreenFrame(fake_png(), ScreenSize(108, 192), 2, 2.0)
+    stale_frame = ScreenFrame(fake_png(100, 100), ScreenSize(100, 100), 1, 1.0)
+    replacement.frame_ready.emit(current_frame, 0.8)
+    old_focused_session.frame_ready.emit(stale_frame, 0.8)
+    assert wall.latest_frame("SAFE-2") == current_frame
+
+    wall.close_focus()
+    wall.floating_panel.controller.reconnect_button.click()
+    controller.reconnect("MISSING")
+    assert len(sessions) == 3
     controller.shutdown()
 
 

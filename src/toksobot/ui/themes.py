@@ -253,6 +253,21 @@ def build_stylesheet(name: ThemeName) -> str:
         max-width: 40px;
         padding: 0;
     }}
+    QLabel#focusStatus {{ color: {palette.text_muted}; font-size: 8pt; }}
+    QLabel#focusStatus[error="true"] {{ color: {palette.danger}; }}
+    QLabel#focusModeBadge {{
+        padding: 3px 6px;
+        border-radius: 6px;
+        color: {palette.warning};
+        background-color: {palette.warning_soft};
+        font-size: 8pt;
+        font-weight: 750;
+    }}
+    QLabel#focusModeBadge[mode="primary"] {{
+        color: {palette.success};
+        background-color: {palette.success_soft};
+    }}
+    QCheckBox#focusGroupControl {{ color: {palette.text_muted}; font-size: 8pt; }}
     QFrame#devicePreviewCard {{
         border-radius: 8px;
         padding: 0;

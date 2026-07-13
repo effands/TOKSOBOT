@@ -2,6 +2,27 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Focused device control contract review hardening
+
+Compact cards now expose only their deterministic `Phone 01` through `Phone 10` aliases and numeric
+badges; device model metadata is not placed in card tooltips. Every device snapshot renumbers all
+surviving and new cards in current order, preventing alias collisions after fleet reconciliation,
+and an open focused panel follows the updated alias.
+
+The focused panel now presents categorical `Waiting for preview`, `Live`, or `Preview unavailable`
+status, the truthful `ADB FALLBACK` transport mode, and a visible accessible Group checkbox. It does
+not render raw session errors or device identifiers. Group changes synchronize with the existing
+per-card group state used by compatible follower broadcasting, including across panel retargets.
+The screenshot action is disabled and labelled `Screenshot unavailable`; no screenshot backend is
+claimed.
+
+Reconnect is now implemented for the focused device. One request removes and shuts down only that
+device's exact active screen session, then creates and starts one replacement from the stored
+desired device and existing transport/session factories. Missing, unfocused, removed, and
+post-shutdown targets do nothing. Detached callbacks remain rejected by the existing source-session
+identity guard, so the stopped session cannot overwrite its replacement. This remains the guarded
+ADB screenshot fallback; no scrcpy transport or platform automation was added.
+
 ## Compact floating phone control - Task 5 acceptance
 
 The completed compact floating phone control passed a native Windows, aggregate-only acceptance
@@ -16,8 +37,8 @@ bottom-edge releases correctly resolve to the same bounded vertical span instead
 edge outside. Resizing the application from 1282x831 to 2752x1104 reclamped the panel while its
 close, reconnect, screenshot, Back, Home, and Recent controls remained visible, exposed, and
 contained. Their functionality was not exercised: no Back, Home, Recent, reconnect, or screenshot
-action was invoked. Reconnect and screenshot remain presentation-only controls whose backends are
-planned rather than implemented.
+action was invoked. At acceptance time reconnect and screenshot were presentation-only; the review
+hardening above subsequently implements reconnect while keeping screenshot explicitly disabled.
 
 Closing the panel removed the overlay and returned the Dashboard grid; reopening the card restored
 one panel. Seven rapid Dashboard/Devices/Workflows switches with the panel open and six with it
@@ -52,8 +73,9 @@ behavior keeps it above the scroll/grid surface without creating an operating-sy
 Focused RED produced `6 failed` because `ControlWall` had no floating-panel or public focused-serial
 integration. Focused GREEN passed with `46 passed`; the complete UI suite passed with `102 passed`,
 and the complete offscreen suite passed with `399 passed`. Fresh final Ruff, mypy, and diff-check
-evidence is recorded in `docs/WORK_LOG.md`. Reconnect and screenshot backend behavior was not added,
-and Task 4 theme/density polish remains unimplemented.
+evidence is recorded in `docs/WORK_LOG.md`. At that Task 3 handoff reconnect and screenshot backend
+behavior was not added; current reconnect and disabled-screenshot status is recorded above. Task 4
+theme/density polish remains unimplemented.
 
 Task 3 race hardening now rejects every frame, session failure, and command-failure callback unless
 its source object is still the exact active session for that serial and fleet shutdown has not

@@ -108,7 +108,7 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
         controller = panel.controller
         actions = (
             (controller.reconnect_button, "Reconnect phone"),
-            (controller.screenshot_button, "Capture phone screenshot"),
+            (controller.screenshot_button, "Screenshot unavailable"),
             (controller.close_button, "Close phone control"),
         )
         buttons = tuple(button for button, _description in actions)
@@ -132,6 +132,7 @@ def test_compact_controller_header_fits_panel_under_every_theme(qtbot: QtBot) ->
             assert button.height() >= 32
             assert controller.rect().contains(button.geometry())
             assert not controller.alias_label.geometry().intersects(button.geometry())
+        assert not controller.screenshot_button.isEnabled()
         for index, button in enumerate(buttons):
             assert all(
                 not button.geometry().intersects(other.geometry())

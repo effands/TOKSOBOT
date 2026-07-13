@@ -113,6 +113,20 @@ def test_compact_card_uses_dense_screen_first_bounds(qtbot: QtBot) -> None:
     assert card.accessibleName() == "Phone 01"
 
 
+def test_compact_card_alias_can_be_renumbered_without_exposing_other_metadata(
+    qtbot: QtBot,
+) -> None:
+    card = DevicePreviewCard("Phone 09")
+    qtbot.addWidget(card)
+
+    card.set_alias("Phone 02")
+
+    assert card.accessibleName() == "Phone 02"
+    assert card.alias_label.text() == "Phone 02"
+    assert card.number_badge.text() == "02"
+    assert card.toolTip() == ""
+
+
 def test_compact_card_preserves_frame_aspect_ratio(qtbot: QtBot) -> None:
     card = DevicePreviewCard("Phone 01")
     qtbot.addWidget(card)
@@ -139,6 +153,31 @@ def test_focus_controller_uses_compact_external_controls_layout(qtbot: QtBot) ->
     assert controller.screen_surface.geometry().bottom() < (
         controller.back_button.geometry().top()
     )
+
+
+def test_focus_controller_exposes_status_mode_group_and_truthful_actions(
+    qtbot: QtBot,
+) -> None:
+    controller = FocusController()
+    qtbot.addWidget(controller)
+    controller.show()
+
+    controller.set_mode(StreamMode.ADB_FALLBACK)
+    controller.set_status("Preview unavailable", error=True)
+
+    assert controller.status_label.text() == "Preview unavailable"
+    assert controller.status_label.property("error") is True
+    assert controller.status_label.accessibleName() == (
+        "Focused phone status: Preview unavailable"
+    )
+    assert controller.mode_badge.text() == "ADB FALLBACK"
+    assert controller.mode_badge.accessibleName() == "Transport mode: ADB fallback"
+    assert controller.group_checkbox.isVisibleTo(controller)
+    assert controller.group_checkbox.accessibleName() == "Include phone in group control"
+    assert controller.reconnect_button.isEnabled()
+    assert controller.reconnect_button.accessibleName() == "Reconnect phone"
+    assert not controller.screenshot_button.isEnabled()
+    assert controller.screenshot_button.toolTip() == "Screenshot unavailable"
 
 
 def test_one_click_anywhere_requests_focus_without_android_command(qtbot: QtBot) -> None:

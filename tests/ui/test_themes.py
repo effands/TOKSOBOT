@@ -41,6 +41,10 @@ def test_each_theme_styles_compact_and_floating_focus_states_semantically() -> N
         assert "QFrame#floatingFocusPanel {" in stylesheet
         assert "QFrame#floatingPanelHeader {" in stylesheet
         assert "QFrame#floatingPanelHeader:focus {" in stylesheet
+        assert "QLabel#focusStatus {" in stylesheet
+        assert 'QLabel#focusStatus[error="true"] {' in stylesheet
+        assert "QLabel#focusModeBadge {" in stylesheet
+        assert "QCheckBox#focusGroupControl {" in stylesheet
         assert "QFrame#devicePreviewCard:focus," in stylesheet
         assert 'QFrame#devicePreviewCard[selected="true"] {' in stylesheet
         assert 'QFrame#devicePreviewCard[degraded="true"] {' in stylesheet

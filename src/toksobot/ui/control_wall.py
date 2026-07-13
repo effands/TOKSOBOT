@@ -36,12 +36,14 @@ _COMPACT_CARD_GAP = 6
 
 class ControlWall(QWidget):
     command_requested = Signal(str, object)
+    reconnect_requested = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
         self._cards: dict[str, DevicePreviewCard] = {}
         self._devices: dict[str, AndroidDevice] = {}
         self._frames: dict[str, ScreenFrame] = {}
+        self._statuses: dict[str, tuple[str, bool]] = {}
         self._focused_serial: str | None = None
         self._reflow_pending = False
 
@@ -84,6 +86,12 @@ class ControlWall(QWidget):
         self.floating_panel.controller.command_requested.connect(
             self._send_focused_command
         )
+        self.floating_panel.controller.group_checkbox.toggled.connect(
+            self._set_focused_group_checked
+        )
+        self.floating_panel.controller.reconnect_requested.connect(
+            self._request_focused_reconnect
+        )
 
     @property
     def card_count(self) -> int:
@@ -111,16 +119,21 @@ class ControlWall(QWidget):
             self.grid.removeWidget(card)
             card.deleteLater()
             self._frames.pop(serial, None)
+            self._statuses.pop(serial, None)
         self._devices = unique
         for index, (serial, device) in enumerate(unique.items(), start=1):
             if serial not in self._cards:
                 self._add_device(device, f"Phone {index:02d}")
+        for index, serial in enumerate(unique, start=1):
+            self._cards[serial].set_alias(f"Phone {index:02d}")
         self._reflow()
         has_cards = bool(self._cards)
         self.empty_label.setVisible(not has_cards)
         self.scroll_area.setVisible(has_cards)
         if self._focused_serial not in self._cards:
             self.close_focus()
+        else:
+            self._sync_focused_metadata()
 
     def add_device(self, device: AndroidDevice) -> DevicePreviewCard:
         current = list(self._devices.values())
@@ -130,7 +143,6 @@ class ControlWall(QWidget):
 
     def _add_device(self, device: AndroidDevice, alias: str) -> None:
         card = DevicePreviewCard(alias, StreamMode.ADB_FALLBACK)
-        card.setToolTip(device.model)
         card.command_requested.connect(
             lambda command, serial=device.serial: self.command_requested.emit(
                 serial, command
@@ -140,6 +152,7 @@ class ControlWall(QWidget):
             lambda serial=device.serial: self.open_focus(serial)
         )
         self._cards[device.serial] = card
+        self._statuses[device.serial] = ("Waiting for preview", False)
 
     def open_focus(self, serial: str) -> None:
         card = self._cards.get(serial)
@@ -154,6 +167,7 @@ class ControlWall(QWidget):
         self.floating_panel.open_for(
             card.accessibleName(), frame.png_bytes if frame is not None else None
         )
+        self._sync_focused_metadata()
 
     def close_focus(self) -> None:
         serial = self._focused_serial
@@ -169,17 +183,23 @@ class ControlWall(QWidget):
         if card is None:
             return
         self._frames[serial] = frame
+        self._statuses[serial] = ("Live", False)
         self._set_card_state(card, "degraded", False)
         card.set_frame(frame.png_bytes)
         card.set_status("Live")
         if serial == self._focused_serial:
             self.floating_panel.controller.screen_surface.set_frame(frame.png_bytes)
+            self.floating_panel.controller.set_status("Live")
 
     def update_status(self, serial: str, message: str, *, error: bool = False) -> None:
+        del message
         card = self._cards.get(serial)
         if card is not None:
             self._set_card_state(card, "degraded", error)
-            card.set_status(message, error=error)
+            status = "Preview unavailable" if error else "Waiting for preview"
+            self._statuses[serial] = (status, error)
+            if serial == self._focused_serial:
+                self.floating_panel.controller.set_status(status, error=error)
 
     @staticmethod
     def _set_card_state(card: DevicePreviewCard, name: str, value: bool) -> None:
@@ -241,6 +261,30 @@ class ControlWall(QWidget):
         if self._focused_serial is not None:
             self.command_requested.emit(self._focused_serial, command)
 
+    def _set_focused_group_checked(self, checked: bool) -> None:
+        card = self._cards.get(self._focused_serial or "")
+        if card is not None:
+            card.group_checkbox.setChecked(checked)
+
+    def _request_focused_reconnect(self) -> None:
+        serial = self._focused_serial
+        if serial is not None and serial in self._cards:
+            self.reconnect_requested.emit(serial)
+
+    def _sync_focused_metadata(self) -> None:
+        serial = self._focused_serial
+        card = self._cards.get(serial or "")
+        if serial is None or card is None:
+            return
+        status, error = self._statuses.get(
+            serial, ("Waiting for preview", False)
+        )
+        controller = self.floating_panel.controller
+        controller.alias_label.setText(card.accessibleName())
+        controller.set_mode(StreamMode.ADB_FALLBACK)
+        controller.set_status(status, error=error)
+        controller.set_group_checked(card.group_checkbox.isChecked())
+
 
 class ScreenFleetController(QObject):
     """Coordinate independent sessions without exposing transport work to widgets."""
@@ -260,37 +304,34 @@ class ScreenFleetController(QObject):
         self._sessions: dict[str, ScreenSessionController] = {}
         self._health: dict[str, SessionHealth] = {}
         self._rate_policy = AdaptiveRatePolicy()
+        self._desired: dict[str, AndroidDevice] = {}
         self._shutting_down = False
         wall.command_requested.connect(self._route_command)
+        wall.reconnect_requested.connect(self.reconnect)
 
     def set_devices(self, devices: list[AndroidDevice]) -> None:
         if self._shutting_down:
             return
         desired = {device.serial: device for device in devices[:10]}
+        self._desired = desired
         for serial in set(self._sessions) - set(desired):
             self._sessions.pop(serial).shutdown()
             self._health.pop(serial, None)
         for serial, device in desired.items():
             if serial in self._sessions:
                 continue
-            session = self._session_factory(self._transport_factory(device))
-            session.frame_ready.connect(
-                lambda frame, duration, current=serial, source=session: self._on_frame(
-                    current, source, frame, duration
-                )
-            )
-            session.failed.connect(
-                lambda message, current=serial, source=session: self._on_session_error(
-                    current, source, message
-                )
-            )
-            session.command_failed.connect(
-                lambda message, current=serial, source=session: self._on_session_error(
-                    current, source, message
-                )
-            )
-            self._sessions[serial] = session
-            session.start()
+            self._start_session(serial, device)
+
+    def reconnect(self, serial: str) -> None:
+        if self._shutting_down or serial not in self._desired:
+            return
+        old_session = self._sessions.pop(serial, None)
+        if old_session is None:
+            return
+        self._health.pop(serial, None)
+        old_session.shutdown()
+        self._wall.update_status(serial, "reconnecting")
+        self._start_session(serial, self._desired[serial])
 
     def shutdown(self) -> None:
         if self._shutting_down:
@@ -300,6 +341,27 @@ class ScreenFleetController(QObject):
             session.shutdown()
         self._sessions.clear()
         self._health.clear()
+        self._desired.clear()
+
+    def _start_session(self, serial: str, device: AndroidDevice) -> None:
+        session = self._session_factory(self._transport_factory(device))
+        session.frame_ready.connect(
+            lambda frame, duration, current=serial, source=session: self._on_frame(
+                current, source, frame, duration
+            )
+        )
+        session.failed.connect(
+            lambda message, current=serial, source=session: self._on_session_error(
+                current, source, message
+            )
+        )
+        session.command_failed.connect(
+            lambda message, current=serial, source=session: self._on_session_error(
+                current, source, message
+            )
+        )
+        self._sessions[serial] = session
+        session.start()
 
     def _on_frame(
         self,
