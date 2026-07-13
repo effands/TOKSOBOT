@@ -1,3 +1,4 @@
+import os
 import sys
 from typing import cast
 
@@ -62,6 +63,8 @@ class DeviceController(QObject):
             self._workflow_worker.failed.connect(window.show_quick_workflow_error)
             self._workflow_thread.finished.connect(self._workflow_worker.deleteLater)
             window.quick_workflow_requested.connect(self.run_quick_workflow)
+            window.quick_workflow_stop_requested.connect(self.stop_quick_workflow)
+            window.custom_workflow_saved.connect(self.reload_workflow_templates)
             self._workflow_thread.start()
 
     @property
@@ -94,6 +97,22 @@ class DeviceController(QObject):
             return
         self.request_quick_workflow.emit(serial, template_id)
 
+    @Slot()
+    def stop_quick_workflow(self) -> None:
+        if self._shutting_down or self._workflow_thread is None:
+            return
+        if self._workflow_thread.isRunning():
+            self._workflow_thread.requestInterruption()
+
+    @Slot()
+    def reload_workflow_templates(self) -> None:
+        if self._shutting_down or self._workflow_worker is None:
+            return
+        executor = getattr(self._workflow_worker, "_service", None)
+        if executor is not None:
+            templates = executor.get_templates()
+            self._window.set_workflow_templates(templates)
+
     def shutdown(self) -> None:
         if self._shutting_down:
             if self._thread.isRunning():
@@ -107,6 +126,7 @@ class DeviceController(QObject):
         self.request_wifi.disconnect(self._worker.connect_wifi)
         if self._workflow_worker is not None and self._workflow_thread is not None:
             self._window.quick_workflow_requested.disconnect(self.run_quick_workflow)
+            self._window.quick_workflow_stop_requested.disconnect(self.stop_quick_workflow)
             self.request_quick_workflow.disconnect(self._workflow_worker.run_once)
             self._workflow_thread.requestInterruption()
             self._workflow_thread.quit()
@@ -125,11 +145,13 @@ def build_window() -> tuple[MainWindow, DeviceController]:
         transport_factory=lambda device: AdbScreenTransport(device.serial, adb),
     )
     window.devices_changed.connect(screen_fleet.set_devices)
+    executor = QuickWorkflowExecutor(adb)
+    window.set_workflow_templates(executor.get_templates())
     controller = DeviceController(
         window,
         DeviceService(adb),
         screen_fleet,
-        QuickWorkflowExecutor(adb),
+        executor,
     )
     return window, controller
 
@@ -147,6 +169,9 @@ def center_window(window: MainWindow, available_geometry: QRect | None = None) -
 
 
 def main() -> int:
+    # Silence the annoying debugpy/VSCode DPI awareness warning
+    os.environ["QT_LOGGING_RULES"] = "qt.qpa.window=false"
+
     instance = QApplication.instance()
     application = cast(QApplication, instance) if instance is not None else QApplication(sys.argv)
     window, controller = build_window()
@@ -155,3 +180,7 @@ def main() -> int:
     center_window(window)
     controller.poll()
     return application.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

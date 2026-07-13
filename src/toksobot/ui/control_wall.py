@@ -122,10 +122,12 @@ class ControlWall(QWidget):
             self._statuses.pop(serial, None)
         self._devices = unique
         for index, (serial, device) in enumerate(unique.items(), start=1):
+            alias = f"{index:02d} - {device.model}"
             if serial not in self._cards:
-                self._add_device(device, f"Phone {index:02d}")
-        for index, serial in enumerate(unique, start=1):
-            self._cards[serial].set_alias(f"Phone {index:02d}")
+                self._add_device(device, alias)
+        for index, (serial, device) in enumerate(unique.items(), start=1):
+            alias = f"{index:02d} - {device.model}"
+            self._cards[serial].set_alias(alias)
         self._reflow()
         has_cards = bool(self._cards)
         self.empty_label.setVisible(not has_cards)

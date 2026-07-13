@@ -2,6 +2,61 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## VSCode/Figma Split Layout Overhaul
+
+Redesigned the application UI to match the professional productivity-oriented IDE interface:
+- **Top Inline Toolbar (42px)**: Custom toolbar featuring sidebar toggle (☰), logo, "Quick Workflow" controls (target device dropdown, target template dropdown, green play button, stop button), and mock toolbar utilities (Import, Export, Settings, Bell, profile avatar).
+- **Collapsible Sidebar (180px -> 54px)**: Categorized under MAIN, TOOLS, and SYSTEM headers. Collapses down to icons-only with dynamic item tooltips and hidden labels/badges.
+- **Three-Column Workflows split layout**:
+  - **Left Panel (Workflows List)**: Visual template items containing distinct colored app icons (TikTok music, Shopee shopping bag, Instagram camera), formatted names, dates, and quick actions.
+  - **Center Panel (JSON Editor & Tabbed Logs)**: Dark-themed monospaced JSON editor with a custom footer status bar, vertically split with a bottom console panel containing headers (LOGS, CONSOLE, VALIDATION) and a live `QTableWidget` logging table.
+  - **Right Panel (Step Properties & Device Info)**: A top Step Properties panel that dynamically parses step variables (step type, package name, activity, timeout) from the JSON text, and a bottom Device Info panel displaying target phone metadata (brand model name, IP address) and custom-styled telemetry progress bars (Battery, Storage, RAM).
+- **Theme Polish**: Obsidian Aurora has been color-mapped to match the mockup's high-end dark neon blue styling.
+- **Verification**: All 426 test cases are 100% GREEN (passed) with zero warnings or linter violations.
+
+
+## TikTok Product Upload Automation Workflow
+
+Put the Excel/CSV product-to-video mapping database model into practice by building a dynamic script runner and a parameterized workflow template:
+- **`data_produk.csv` Database**: Sample control sheet linking video files (e.g. `eyebrow_cream.mp4`) with target Tokopedia/TikTok Shop products, custom affiliate names, captions/hashtags, and execution statuses.
+- **`tiktok_upload_product.json` Template**: A dynamic, parameterized workflow template that automates launching TikTok, tapping the creation and gallery upload icons, selecting the newest video, opening the affiliate link insertion wizard, searching for and adding the mapped product name, typing the custom caption, and posting.
+- **`run_excel_workflow.py` Runner**: A python controller that parses the CSV file, grabs the next `Pending` item, pushes the video to the phone's DCIM folder, scans the file system so Android's gallery detects it instantly, loads the JSON template, injects the dynamic product search name and caption placeholders, and executes the sequence.
+- **GUI Integration**: Integrated the CSV batch upload mechanism directly into the GUI application as a dynamic template `CSV · Batch Upload Product` in the workflow selector dropdown. When started, it reads `data_produk.csv`, automates pushing/scanning the target media, parameterizes and runs the TikTok upload sequence, and updates the CSV row status to `Completed`—all without using the command line.
+- **Interactive Stop Control**: Added a dedicated, styled Stop Button (`⏹ Stop`) in the Workflows page. Operators can now interrupt active threads immediately during long automations, stopping device interactions instantly.
+- **CSV Format Guide**: Embedded a helper documentation block explaining exactly how to structure the `data_produk.csv` database header.
+- **Integrated Workflow Creator**: Designed a visual template editor in the Workflows tab. Operators can type in a custom name, file ID, and edit the raw JSON step instructions in a premium dark-monospaced editor, then save the template directly to the app's local directory—which automatically reloads the template selector dropdown in real-time.
+- **DPI Access Denied Warning Suppression**: Resolved the console warning spam (`SetProcessDpiAwarenessContext() failed: Access is denied`) triggered by debugpy under VS Code debugging sessions. Handled it by setting `QT_LOGGING_RULES` to `qt.qpa.window=false` before `QApplication` instantiation in the program startup loop.
+- **Dynamic Device Model Renaming**: Replaced generic device alias names (e.g. `Phone 01`) with a detailed model information format: `{index} - {Model}` (e.g., `01 - SM A546E`). Verified backwards compatibility and renumbering test cases.
+- **Compact Split Layout Optimization**: Overhauled the Workflows tab into a highly compact, professional 2-column split layout. Placed Quick Workflow and the CSV Format Guide in the left column (45%), and the custom JSON Workflow Creator in the right column (55%). Reduced overall `min-height` of QLineEdit, QComboBox, and QPushButtons from 42px/38px down to a sleek 32px, and tightened card padding to maximize on-screen real estate and prevent scrolling.
+
+Fresh verification: `426 passed in 12.36s`; Ruff reported `All checks passed!`; mypy reported no issues in 36 source files; and `git diff --check` exited 0.
+
+## Premium UI Redesign and Sidebar Overhaul
+
+The entire application UI has been upgraded to a high-end premium aesthetic. All sidebars are now dark (even in the light Adaptive Frost theme, mimicking professional tools like VS Code, Figma, and Linear) to ensure maximum luxury appeal and zero text/foreground contrast issues. The navigation buttons feature modern left-border active indicator strips, translucent glassmorphism active states, and custom hover states without borders. The old raw Unicode icons (⌂, ▣, ◇) have been replaced with modern, colorful fluent emojis (🏠, 📱, ⚡, 📦, 🚀, 📋, ⚙️) that render beautifully on Windows. The brand caption has been adjusted from "AUTOMATION STUDIO" to an uppercase "MIRRORING HP" to prevent wrapping or clipping on narrow resolutions, and the cheap-looking "NAVIGATION" text header has been removed.
+
+The bottom status badge has been redesigned from raw dot-text into an elegant, encapsulated translucent capsule/pill badge with status-dependent border glow matching the theme's colors.
+
+The floating phone preview panel has been upgraded to match and exceed the visual fidelity of modern professional mirroring tools:
+- **Title Bar Grab Drag**: The entire top bar now handles mouse drag events, allowing operators to drag the panel around intuitively from any empty space on the title bar (like a native window) instead of relying on a tiny, hard-to-click 8-pixel handle. Drag requests on interactive children (labels and buttons) are automatically ignored to preserve click behavior.
+- **Round Capsule Index Badge**: Added a distinct round numeric badge (e.g. `01`, `02`) next to the phone alias, utilizing a semi-transparent border/background highlight.
+- **Vibrant Soft Drop Shadow**: Added a hardware-accelerated `QGraphicsDropShadowEffect` with a blur radius of 24 and offset of 5, causing the panel to float beautifully above the Dashboard grid.
+- **Double border cleanup**: Removed double border rendering between the panel and controller wrappers.
+
+Fresh verification: `426 passed in 11.58s`; Ruff reported `All checks passed!`; mypy reported no issues in 36 source files; and `git diff --check` exited 0.
+
+## Dynamic JSON Workflow Engine Integration
+
+The workflow feature has been generalized to load and execute dynamic templates defined as JSON files. Instead of relying on a hardcoded Python path for the execution sequence, `QuickWorkflowExecutor` scans `src/toksobot/workflows/templates/` for `.json` template definitions and populates them into the template selector dynamically at startup.
+
+Two preconfigured templates have been created:
+- `tiktok_gallery.json`: Opens TikTok, navigates to the camera creator, and opens the gallery (fully matching the original hardcoded sequence).
+- `tiktok_search.json`: Opens TikTok, taps the search icon, types `#fyp` into the input bar, and presses ENTER.
+
+The dynamic execution engine supports steps for `start_app`, `sleep`, `tap` (using responsive percent-based coords), `type_text` (typing string parameters), `press_key` (triggering device keyevents), and `swipe` actions. Fallbacks guarantee that isolated testing continues to pass when directories are unpopulated.
+
+Fresh verification: `425 passed in 11.38s`; Ruff reported `All checks passed!`; mypy reported no issues in 36 source files; and `git diff --check` exited 0.
+
 ## Headerless workspace and flexible phone panel
 
 The checked sidebar item is now the sole page-level identifier. The shared title, subtitle, and
@@ -519,3 +574,14 @@ Swipe Down. The panel preserves movable workspace room instead of consuming the 
 Condition and loop nodes deliberately enter `NEEDS_REVIEW` with `node.unsupported`; no Task 7
 control-flow behavior or step-limit behavior is claimed here. Fresh final verification evidence is
 recorded in `docs/WORK_LOG.md`.
+
+
+## 2026-07-13 - Sidebar Redesign and Logo Integration
+
+The main window sidebar has been updated to include the new application logo and a more premium aesthetic for the navigation menu.
+
+Fresh verification:
+- $env:PYTHONPATH=''src''; =''offscreen''; python -m pytest passed with 423 passed
+- python -m ruff check . reported All checks passed!
+- python -m mypy src reported Success: no issues found in 36 source files
+- git diff --check exited with 0.

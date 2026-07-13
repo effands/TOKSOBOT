@@ -54,10 +54,15 @@ class NavButton(QPushButton):
     def __init__(self, label: str, page_key: str, icon_text: str) -> None:
         super().__init__(f"{icon_text}   {label}")
         self.page_key = page_key
+        self.label_text = label
+        self.icon_text = icon_text
         self.setCheckable(True)
         self.setObjectName("navButton")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName(f"Open {label}")
+
+    def set_collapsed(self, collapsed: bool) -> None:
+        self.setText(self.icon_text if collapsed else f"{self.icon_text}   {self.label_text}")
 
 
 class MetricCard(QFrame):

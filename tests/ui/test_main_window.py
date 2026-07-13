@@ -40,7 +40,7 @@ def test_workflow_page_runs_saved_template_on_selected_ready_device(qtbot: QtBot
     window.workflow_start_button.click()
 
     assert window.current_page_key == "workflows"
-    assert window.workflow_device_combo.currentText() == "Phone 01"
+    assert window.workflow_device_combo.currentText() == "01 - Unknown"
     assert window.workflow_template_combo.currentData() == "tiktok.gallery"
     assert requested == [("SAFE-1", "tiktok.gallery")]
 

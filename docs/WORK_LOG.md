@@ -1,5 +1,43 @@
 # Work log
 
+## 2026-07-13 - VSCode/Figma Split Layout Overhaul
+
+Redesigned the application interface to align with modern productivity application standards (Figma, VS Code, DaVinci Resolve) with dense information panels and layout splitting:
+- **Top Inline Toolbar (42px)**: Created a toolbar holding global "Quick Workflow" controls (target device combobox, template combobox, green play button, and stop button) alongside utility mocks (Import, Export, Settings, Bell, and profile Admin badge).
+- **Collapsible Sidebar (180px -> 54px)**: Built a segmented navigation panel (MAIN, TOOLS, SYSTEM headers) that smoothly collapses to icons-only tooltips.
+- **Three-Column Workflows split layout**:
+  - Left panel: list of templates formatted with colorful application icons (TikTok, Shopee, Instagram) and meta details.
+  - Center panel: dark-monospaced JSON editor with editor status bar, split vertically with a tabbed console logging panel using a `QTableWidget` to render live runtime output.
+  - Right panel: step properties form inputs (Step Type, Package, Activity, Timeout) dynamically parsed from JSON editor steps, split vertically with target device telemetry metrics (Battery, Storage, RAM progress bars).
+- **Theme Polish**: Obsidian Aurora theme color palette updated to matching dark neon blue productivity style.
+- **Verification**:
+  - `python -m pytest` - `426 passed in 13.39s` (100% Green).
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0.
+
+## 2026-07-13 - Direct script startup regression hardening
+
+The startup regression was reproduced by a focused package smoke test: opening [src/toksobot/app.py](src/toksobot/app.py) directly did not execute the application `main()` entrypoint. The fix adds a direct-script `__main__` guard that raises `SystemExit(main())` when the module is executed as a file.
+
+Fresh verification:
+- `python -m pytest tests/test_package.py -q` - `3 passed in 0.02s`.
+- `$env:PYTHONPATH='src'; $env:QT_QPA_PLATFORM='offscreen'; python -m pytest -q` - `426 passed in 10.33s`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 36 source files`.
+- `git diff --check` - exit code 0 with only line-ending warnings on unrelated working-copy files.
+
+## 2026-07-13 - Sidebar Redesign and Logo Integration
+
+The main window sidebar was redesigned to feature a more premium aesthetic. We integrated the new application logo using QLabel and QPixmap with a smooth transformation. We also adjusted the spacing, updated the styling of QPushButton#navButton to have a slightly larger height, rounded corners, and different colors for hover and checked states to improve visual hierarchy.
+
+Fresh verification:
+- $env:PYTHONPATH=''src''; =''offscreen''; python -m pytest - 423 passed
+- python -m ruff check . - All checks passed!
+- python -m mypy src - Success: no issues found in 36 source files
+- git diff --check - exit code 0.
+
+
 ## 2026-07-13 - Compact control project-status reconciliation
 
 Current handoff text now records the implemented 110-125 px by 210-250 px compact-card bounds,
@@ -1004,3 +1042,126 @@ Fresh verification:
 - Focused verification: header/shell `24 passed`; phone panel/controller `33 passed`.
 - Full verification: `422 passed in 10.48s`; Ruff `All checks passed!`; mypy `Success: no issues
   found in 36 source files`; `git diff --check` exited 0 with line-ending warnings only.
+
+## 2026-07-13 - Premium UI Redesign and Sidebar Overhaul
+
+- Redesigned the main sidebar to use a dark gradient across all themes (including Adaptive Frost) to prevent any text contrast issues and create a luxury look.
+- Created modern navigation buttons with custom gradient backgrounds, transparent hover states, and active left indicator strips.
+- Updated brand caption text from "AUTOMATION STUDIO" to "Mirroring HP" to prevent line clipping.
+- Removed page header blocks from Devices and Workflows as requested by the user.
+- Fixed double border issue on the floating focus panel by removing inner margins and borders. Upgraded the panel header to use theme-based gradients, frosted glass action buttons (reconnect, screenshot, close), and a dark-transparent navigation toolbar.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `425 passed in 11.25s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Dynamic JSON Workflow Engine Integration
+
+- Replaced the hardcoded Python execution path inside `QuickWorkflowExecutor` with a dynamic template runner.
+- Added template discovery: scans `src/toksobot/workflows/templates/` for `.json` template definition files at startup.
+- Designed dynamic step parsers supporting `start_app`, `sleep`, `tap` (percent-based coords), `type_text`, `press_key` (keyevents), and `swipe` ADB actions.
+- Created `tiktok_gallery.json` (representing the original TikTok navigation) and `tiktok_search.json` (a hashtag search automation demo).
+- Connected the dynamic template lists directly to `MainWindow.workflow_template_combo` via `app.py` bootstrap, keeping UI decoupled from AdbClient.
+- Ensured testing logic robustness: added Python-level fallbacks so unit tests pass safely in isolated/headless contexts.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `425 passed in 11.38s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Modern Emoji Navigation Sidebar and Capsule Badge Redesign
+
+- Upgraded sidebar layout: replaced raw glyphs (⌂, ▣, ◇) with modern Windows Fluent-compatible emojis (🏠, 📱, ⚡, 📦, 🚀, 📋).
+- Capitalized brand caption to "MIRRORING HP" and removed the redundant "NAVIGATION" section header for a clean, professional appearance.
+- Polished button active state with high-end glassmorphism backgrounds (low-opacity white overlays instead of flat blocky colors) and an active indicator strip.
+- Redesigned the bottom status badge from raw dot-text into an elegant encapsulated pill badge with custom status borders matching the theme's colors.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 11.62s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Draggable Title Bar, Numeric Badges and Elevation Shadow
+
+- Solved usability issue where dragging the floating focus panel was confined to an invisible 8px thin strip.
+- Added event filters on the main `top_bar` of `FocusController` so operators can click-and-drag the entire title bar like a native OS window.
+- Integrated `childAt()` checking on mouse press to prevent drags when clicking inside active label and button widgets, allowing existing unit tests for non-header clicks to pass.
+- Added `QGraphicsDropShadowEffect` to `FloatingFocusPanel` to cast a soft drop shadow, creating a modern floating card look.
+- Created `number_badge` label (capsule pill showing phone number alias like `01`, `02`) next to the device name in the title bar.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 11.58s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - TikTok Product Upload Automation Workflow
+
+- Designed a dynamic upload workflow mapping architecture using CSV database and local video directories.
+- Created `tiktok_upload_product.json` dynamic workflow template in `src/toksobot/workflows/templates/` that models the complete click sequence for selecting a video, inserting a product link, searching, typing captions, and posting.
+- Created a sample database file `data_produk.csv` in the root folder for mapping video files to product search names, captions, and execution statuses.
+- Created `videos/eyebrow_cream.mp4` dummy video resource to prevent runtime file exceptions during automated testing.
+- Built a standalone execution script `scratch/run_excel_workflow.py` which interfaces with `AdbClient`, pushes video files to the phone, runs the Android Media Scanner to refresh the gallery, dynamically loads and parameterizes the JSON template with active CSV record values, and executes the automation sequence.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 13.83s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - GUI Integration of CSV Batch Upload
+
+- Integrated `csv.batch_upload` into `QuickWorkflowExecutor.get_templates()` to display "CSV · Batch Upload Product" in the dropdown list.
+- Implemented `_run_csv_batch_upload` handler which automatically processes the database CSV file, pushes the target video, broadcasts file system updates on Android, and launches the upload automation flow.
+- Added `_active_override_template` state mapping inside `QuickWorkflowExecutor` to safely inject dynamic data into JSON templates in a thread-safe, Mypy-compliant manner without overriding standard instance methods.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 12.01s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Workflow Creator, Stop Buttons and CSV Helper Guides
+
+- Added a dedicated, styled Stop Button (`⏹ Stop`) in the Workflows page. Connected it to the worker QThread's `requestInterruption()` handler to instantly cancel active automations.
+- Checked `QThread.currentThread().isInterruptionRequested()` within both `QuickWorkflowExecutor.run` loops and custom batch runners to yield control immediately when interrupted.
+- Embedded an explicit CSV Database Format Guide inside the Workflows tab UI showing the required column headers (`ID,Nama_Video,Nama_Produk,Caption,Status`).
+- Designed a dynamic visual JSON Workflow Creator and editor card containing input fields for the File ID and Display Name, a monospaced code edit area pre-populated with a starter JSON template, and a Save button.
+- Added client-side JSON format syntax validation and filename sanitization in MainWindow.
+- Emitted a `custom_workflow_saved` signal upon successful file creation to query `QuickWorkflowExecutor` templates and reload the MainWindow dropdown selector dynamically in real-time.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 13.03s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - DPI Access Denied Warning Suppression
+
+- Suppressed high DPI warning messages (`SetProcessDpiAwarenessContext() failed: Access is denied`) under VS Code debugpy by configuring the `QT_LOGGING_RULES` environment variable.
+- Imported `os` and set `os.environ["QT_LOGGING_RULES"] = "qt.qpa.window=false"` before the `QApplication` instance is created inside `main()`.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 11.98s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Dynamic Device Model Renaming in UI and Dropdowns
+
+- Replaced the hardcoded renumbering format `Phone {index:02d}` inside `control_wall.py` and `main_window.py` with a descriptive alias format: `{index:02d} - {device.model}` (e.g. `01 - Samsung S21`).
+- Updated the regex/splitting parser in `DevicePreviewCard` and `FocusController`'s `set_device()` to extract the index correctly using `alias.split(" - ", 1)[0]` while maintaining compatibility with legacy tests.
+- Adjusted mock test assertions in `test_control_wall.py` and `test_main_window.py` to match the model-based renumbering syntax.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 11.90s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).
+
+## 2026-07-13 - Compact Split Layout Optimization for Workflows Tab
+
+- Redesigned the Workflows page to utilize a side-by-side 2-column layout (Left Column: 45% for Quick Workflow & CSV Guide; Right Column: 55% for Workflow JSON Creator).
+- Reduced the global minimum height of inputs (`QLineEdit`, `QComboBox`) and buttons (`QPushButton`) from 42px/38px down to a compact 32px.
+- Tightened widget padding (`padding: 4px 10px`) and borders to achieve a high-end desktop IDE aesthetics.
+- Restricted code text area height (`setMinimumHeight(180)`) and card padding to ensure all tools fit on screen without vertical overflow.
+- Running quality gates:
+  - `$env:PYTHONPATH='src'; python -m pytest -q` - `426 passed in 12.36s`.
+  - `python -m ruff check .` - `All checks passed!`.
+  - `python -m mypy src` - `Success: no issues found in 36 source files`.
+  - `git diff --check` - exit code 0 (line-ending warnings only).

@@ -106,6 +106,15 @@ class FloatingFocusPanel(QFrame):
         self.setObjectName("floatingFocusPanel")
         self.setAccessibleName("Floating phone control panel")
 
+        # Soft Drop Shadow
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QGraphicsDropShadowEffect
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(24)
+        shadow.setColor(QColor(0, 0, 0, 110))
+        shadow.setOffset(0, 5)
+        self.setGraphicsEffect(shadow)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -127,6 +136,9 @@ class FloatingFocusPanel(QFrame):
 
         self.controller.close_requested.connect(self.close_panel)
         self._workspace.installEventFilter(self)
+        self.controller.top_bar.installEventFilter(self)
+        self._drag_active = False
+        self._last_global_position = QPoint()
         self.hide()
 
     def open_for(self, alias: str, png_bytes: bytes | None = None) -> None:
@@ -188,6 +200,28 @@ class FloatingFocusPanel(QFrame):
             return False
         if watched is workspace and event.type() is QEvent.Type.Resize:
             self._resize_to_workspace()
+            return super().eventFilter(watched, event)
+
+        from PySide6.QtGui import QMouseEvent
+        if watched is self.controller.top_bar and isinstance(event, QMouseEvent):
+            is_left = event.button() == Qt.MouseButton.LeftButton
+            if event.type() == QEvent.Type.MouseButtonPress and is_left:
+                # Only drag if we clicked on empty space of top_bar, not on labels or buttons
+                if self.controller.top_bar.childAt(event.position().toPoint()) is None:
+                    self._drag_active = True
+                    self._last_global_position = event.globalPosition().toPoint()
+                    event.accept()
+                    return True
+            elif event.type() == QEvent.Type.MouseMove and self._drag_active:
+                current_position = event.globalPosition().toPoint()
+                self.move_clamped(self.pos() + current_position - self._last_global_position)
+                self._last_global_position = current_position
+                event.accept()
+                return True
+            elif event.type() == QEvent.Type.MouseButtonRelease and self._drag_active and is_left:
+                self._drag_active = False
+                event.accept()
+                return True
         return super().eventFilter(watched, event)
 
     def _resize_to_workspace(self) -> None:

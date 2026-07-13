@@ -160,7 +160,8 @@ class DevicePreviewCard(QFrame):
         self.screen_surface.setMinimumSize(106, 206)
         layout.addWidget(self.screen_surface)
 
-        self.number_badge = QLabel(alias.rsplit(" ", 1)[-1], self)
+        num = alias.split(" - ", 1)[0] if " - " in alias else alias.rsplit(" ", 1)[-1]
+        self.number_badge = QLabel(num, self)
         self.number_badge.setObjectName("deviceNumberBadge")
         self.number_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._refit_number_badge()
@@ -182,7 +183,8 @@ class DevicePreviewCard(QFrame):
     def set_alias(self, alias: str) -> None:
         self.setAccessibleName(alias)
         self.alias_label.setText(alias)
-        self.number_badge.setText(alias.rsplit(" ", 1)[-1])
+        num = alias.split(" - ", 1)[0] if " - " in alias else alias.rsplit(" ", 1)[-1]
+        self.number_badge.setText(num)
         self._refit_number_badge()
 
     def changeEvent(self, event: QEvent) -> None:
@@ -256,7 +258,11 @@ class FocusController(QFrame):
         self.top_bar.setFixedHeight(36)
         header = QHBoxLayout(self.top_bar)
         header.setContentsMargins(8, 3, 5, 3)
-        header.setSpacing(4)
+        header.setSpacing(6)
+        self.number_badge = QLabel("00")
+        self.number_badge.setObjectName("focusNumberBadge")
+        header.addWidget(self.number_badge)
+
         self.alias_label = QLabel("Focused device")
         self.alias_label.setObjectName("focusAlias")
         header.addWidget(self.alias_label, 1)
@@ -357,6 +363,8 @@ class FocusController(QFrame):
         self.screenshot_button.clicked.connect(self.screenshot_requested)
 
     def set_device(self, alias: str, png_bytes: bytes | None = None) -> None:
+        num = alias.split(" - ", 1)[0] if " - " in alias else "00"
+        self.number_badge.setText(num)
         self.alias_label.setText(alias)
         if png_bytes is not None:
             self.screen_surface.set_frame(png_bytes)

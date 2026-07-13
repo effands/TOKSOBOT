@@ -133,11 +133,11 @@ def test_reconciliation_renumbers_survivors_and_new_cards_without_alias_collisio
 
     survivor_card = wall.card_for("SAFE-2")
     newcomer_card = wall.card_for("SAFE-3")
-    assert survivor_card.accessibleName() == "Phone 01"
+    assert survivor_card.accessibleName() == "01 - Test Phone"
     assert survivor_card.number_badge.text() == "01"
-    assert newcomer_card.accessibleName() == "Phone 02"
+    assert newcomer_card.accessibleName() == "02 - Test Phone"
     assert newcomer_card.number_badge.text() == "02"
-    assert wall.floating_panel.controller.alias_label.text() == "Phone 01"
+    assert wall.floating_panel.controller.alias_label.text() == "01 - Test Phone"
 
 
 def test_single_preview_card_stays_compact_and_top_left(qtbot: QtBot) -> None:
