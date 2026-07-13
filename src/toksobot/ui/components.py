@@ -61,16 +61,22 @@ class NavButton(QPushButton):
 
 
 class MetricCard(QFrame):
-    def __init__(self, title: str, value: str, tone: str) -> None:
+    def __init__(
+        self, title: str, value: str, tone: str, *, compact: bool = False
+    ) -> None:
         super().__init__()
         self.setObjectName("metricCard")
         self.setProperty("tone", tone)
-        self.setMinimumHeight(112)
+        if compact:
+            self.setMinimumHeight(58)
+            self.setMaximumHeight(62)
+        else:
+            self.setMinimumHeight(112)
 
         dot = QLabel("●")
         dot.setObjectName("statusSuccess" if tone == "ready" else "statusWarning")
         title_label = QLabel(title.upper())
-        title_label.setObjectName("metricTitle")
+        title_label.setObjectName("fleetChipLabel" if compact else "metricTitle")
         title_row = QHBoxLayout()
         title_row.setSpacing(7)
         title_row.addWidget(dot)
@@ -78,14 +84,21 @@ class MetricCard(QFrame):
         title_row.addStretch()
 
         self.value_label = QLabel(value)
-        self.value_label.setObjectName("metricValue")
+        self.value_label.setObjectName("fleetChipValue" if compact else "metricValue")
         self.value_label.setAccessibleName(f"{title} count")
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 15, 18, 15)
-        layout.setSpacing(4)
-        layout.addLayout(title_row)
-        layout.addWidget(self.value_label)
+        if compact:
+            compact_layout = QHBoxLayout(self)
+            compact_layout.setContentsMargins(14, 8, 14, 8)
+            compact_layout.setSpacing(10)
+            compact_layout.addLayout(title_row)
+            compact_layout.addWidget(self.value_label)
+        else:
+            standard_layout = QVBoxLayout(self)
+            standard_layout.setContentsMargins(18, 15, 18, 15)
+            standard_layout.setSpacing(4)
+            standard_layout.addLayout(title_row)
+            standard_layout.addWidget(self.value_label)
 
     def set_value(self, value: str) -> None:
         self.value_label.setText(value)

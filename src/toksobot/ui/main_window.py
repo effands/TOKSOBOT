@@ -204,10 +204,12 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        toolbar = QFrame()
-        toolbar.setObjectName("glassCard")
-        toolbar_layout = QHBoxLayout(toolbar)
-        toolbar_layout.setContentsMargins(16, 10, 16, 10)
+        self.dashboard_toolbar = QFrame()
+        self.dashboard_toolbar.setObjectName("dashboardFleetToolbar")
+        self.dashboard_toolbar.setMaximumHeight(58)
+        toolbar_layout = QHBoxLayout(self.dashboard_toolbar)
+        toolbar_layout.setContentsMargins(12, 7, 12, 7)
+        toolbar_layout.setSpacing(8)
         self.dashboard_connected_label = QLabel("0 connected")
         self.dashboard_ready_label = QLabel("0 ready")
         self.dashboard_attention_label = QLabel("0 attention")
@@ -219,7 +221,7 @@ class MainWindow(QMainWindow):
         toolbar_layout.addStretch()
         toolbar_layout.addWidget(self.dashboard_refresh_button)
         toolbar_layout.addWidget(self.dashboard_open_devices_button)
-        layout.addWidget(toolbar)
+        layout.addWidget(self.dashboard_toolbar)
 
         self.dashboard_control_wall = ControlWall()
         self.control_wall = self.dashboard_control_wall
@@ -252,26 +254,30 @@ class MainWindow(QMainWindow):
         return page
 
     def _build_devices_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
+        self.devices_page = QWidget()
+        layout = QVBoxLayout(self.devices_page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(16)
+        layout.setSpacing(10)
 
-        metrics = QHBoxLayout()
+        self.device_metrics_panel = QFrame()
+        self.device_metrics_panel.setObjectName("deviceMetricsPanel")
+        self.device_metrics_panel.setMaximumHeight(86)
+        metrics = QHBoxLayout(self.device_metrics_panel)
+        metrics.setContentsMargins(0, 0, 0, 0)
         metrics.setSpacing(14)
-        self.connected_metric = MetricCard("Connected", "0", "neutral")
-        self.ready_metric = MetricCard("Ready", "0", "ready")
-        self.attention_metric = MetricCard("Attention", "0", "attention")
+        self.connected_metric = MetricCard("Connected", "0", "neutral", compact=True)
+        self.ready_metric = MetricCard("Ready", "0", "ready", compact=True)
+        self.attention_metric = MetricCard("Attention", "0", "attention", compact=True)
         metrics.addWidget(self.connected_metric)
         metrics.addWidget(self.ready_metric)
         metrics.addWidget(self.attention_metric)
-        layout.addLayout(metrics)
+        layout.addWidget(self.device_metrics_panel)
 
-        connection_card = QFrame()
-        connection_card.setObjectName("glassCard")
-        connection_layout = QVBoxLayout(connection_card)
-        connection_layout.setContentsMargins(20, 17, 20, 17)
-        connection_layout.setSpacing(11)
+        self.connection_card = QFrame()
+        self.connection_card.setObjectName("glassCard")
+        connection_layout = QVBoxLayout(self.connection_card)
+        connection_layout.setContentsMargins(14, 10, 14, 10)
+        connection_layout.setSpacing(7)
         connection_header = QHBoxLayout()
         connection_title = QLabel("Connect device")
         connection_title.setObjectName("sectionTitle")
@@ -300,7 +306,7 @@ class MainWindow(QMainWindow):
         self.status_label.setObjectName("deviceStatus")
         self.status_label.setProperty("tone", "neutral")
         connection_layout.addWidget(self.status_label)
-        layout.addWidget(connection_card)
+        layout.addWidget(self.connection_card)
 
         self.fleet_table_panel = QFrame()
         self.fleet_table_panel.setObjectName("tableCard")
@@ -325,7 +331,7 @@ class MainWindow(QMainWindow):
         table_layout.addWidget(self.device_table)
         table_layout.addWidget(self.empty_state)
         layout.addWidget(self.fleet_table_panel, 1)
-        return page
+        return self.devices_page
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()

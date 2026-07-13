@@ -15,6 +15,10 @@ def test_each_theme_builds_semantic_component_styles() -> None:
         assert "#primaryButton" in stylesheet
         assert "#statusSuccess" in stylesheet
         assert "#themeCard:checked" in stylesheet
+        assert "#dashboardFleetToolbar" in stylesheet
+        assert "#deviceMetricsPanel" in stylesheet
+        assert "#fleetChipLabel" in stylesheet
+        assert "#fleetChipValue" in stylesheet
         assert THEMES[name].accent in stylesheet
 
 

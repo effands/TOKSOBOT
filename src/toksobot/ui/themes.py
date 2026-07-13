@@ -137,6 +137,8 @@ def build_stylesheet(name: ThemeName) -> str:
     QLabel#pageTitle {{ font-size: 21pt; font-weight: 750; }}
     QLabel#sectionTitle {{ font-size: 13pt; font-weight: 700; }}
     QLabel#metricValue {{ font-size: 22pt; font-weight: 750; }}
+    QLabel#fleetChipLabel {{ color: {palette.text_muted}; font-weight: 650; }}
+    QLabel#fleetChipValue {{ font-size: 16pt; font-weight: 750; }}
     QLabel#statusSuccess {{ color: {palette.success}; font-weight: 650; }}
     QLabel#statusWarning {{ color: {palette.warning}; font-weight: 650; }}
     QLabel#statusError {{ color: {palette.danger}; font-weight: 650; }}
@@ -190,6 +192,12 @@ def build_stylesheet(name: ThemeName) -> str:
         border: 1px solid {palette.border};
         border-radius: 16px;
     }}
+    QFrame#dashboardFleetToolbar, QFrame#deviceMetricsPanel {{
+        background-color: {palette.panel};
+        border: 1px solid {palette.border};
+        border-radius: 14px;
+    }}
+    QFrame#deviceMetricsPanel {{ background-color: transparent; border: none; }}
     QFrame#metricCard[tone="ready"] {{ border-color: {palette.success_soft}; }}
     QFrame#metricCard[tone="attention"] {{ border-color: {palette.warning_soft}; }}
     QFrame#devicePreviewCard, QFrame#focusController {{

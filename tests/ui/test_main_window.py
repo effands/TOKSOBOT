@@ -89,3 +89,32 @@ def test_window_wifi_busy_state_updates_button_copy(qtbot: QtBot) -> None:
 
     assert window.connect_wifi_button.isEnabled()
     assert window.connect_wifi_button.text() == "Connect Wi-Fi"
+
+
+def test_devices_uses_compact_metrics_and_spacing(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    assert window.devices_page.layout().spacing() <= 10
+    assert window.device_metrics_panel.objectName() == "deviceMetricsPanel"
+    assert window.device_metrics_panel.maximumHeight() <= 86
+    assert window.connection_card.layout().contentsMargins().top() <= 12
+    assert window.connection_card.layout().spacing() <= 7
+
+    window.set_devices(
+        [AndroidDevice("USB-1", DeviceState.ONLINE, ConnectionKind.USB)]
+    )
+
+    assert window.connected_metric.value_label.text() == "1"
+    assert window.ready_metric.value_label.text() == "1"
+    assert window.attention_metric.value_label.text() == "0"
+
+
+def test_dashboard_toolbar_is_compact_and_keeps_actions(qtbot: QtBot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    assert window.dashboard_toolbar.objectName() == "dashboardFleetToolbar"
+    assert window.dashboard_toolbar.maximumHeight() <= 58
+    assert window.dashboard_refresh_button.text() == "Refresh Devices"
+    assert window.dashboard_open_devices_button.text() == "Open Devices"
