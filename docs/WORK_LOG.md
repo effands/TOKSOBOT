@@ -1,5 +1,32 @@
 # Work log
 
+## 2026-07-13 - Floating Dashboard phone control integration
+
+Compact floating phone control Task 3 followed a focused RED/GREEN cycle. Six focused tests first
+failed on the absent `floating_panel` and read-only `focused_serial` integration. `ControlWall` now
+mounts its wall page directly and owns one internal `FloatingFocusPanel` above it, eliminating the
+page-replacing `QStackedWidget` path. A single-click card focus keeps Dashboard and the grid visible;
+retargeting reuses the same panel/controller and clears stale preview state when no current frame
+exists.
+
+Frame delivery continues updating every matching compact card and updates the large surface only for
+the current focused serial. Focused commands traverse the existing signal boundary exactly once.
+Panel close clears focus state, keeps the card/session alive, and restores keyboard focus to the
+originating focusable card. Focused-device removal closes safely, while unrelated removal preserves
+the open panel. No subprocess, reconnect/screenshot backend, visible compact footer, or broad Task 4
+theme/density change was introduced.
+
+Fresh post-documentation verification:
+
+- Focused RED: `6 failed, 16 deselected` on the missing integration API.
+- Focused GREEN: `6 passed, 16 deselected`.
+- Control Wall, floating-panel, and device-preview suites: `46 passed`.
+- Complete UI suite: `102 passed`.
+- Full offscreen suite: `399 passed`.
+- `python -m ruff check .` - `All checks passed!`.
+- `python -m mypy src` - `Success: no issues found in 34 source files`.
+- `git diff --check` - exit code 0 (line-ending conversion warnings only).
+
 ## 2026-07-13 - Floating navigation fit correction
 
 The real-theme RED regression reproduced the remaining width defect exactly: the 390 px floating

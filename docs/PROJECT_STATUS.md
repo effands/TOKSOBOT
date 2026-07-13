@@ -2,6 +2,28 @@
 
 Status captured: 2026-07-13 (Asia/Jakarta)
 
+## Compact floating phone control - Task 3
+
+Dashboard `ControlWall` now owns exactly one internal `FloatingFocusPanel` overlay and no longer
+replaces the phone grid with a `QStackedWidget` focus page. A compact-card click opens the panel
+without changing the application page; opening another card retargets the same panel and its one
+existing `FocusController`. Retargeting to a device without a current frame clears the prior
+preview through the panel API.
+
+Every accepted frame still updates its compact card, while only the matching focused device updates
+the large interactive surface. Focused navigation and pointer commands emit once with the selected
+device serial through the existing screen-fleet boundary. Closing hides the panel, clears the
+read-only focused serial, preserves the card/session, and returns keyboard focus to the originating
+card. Removing the focused device closes safely; removing another device leaves focus open. The
+panel remains a direct child of `ControlWall`, so the existing workspace resize and clamping
+behavior keeps it above the scroll/grid surface without creating an operating-system window.
+
+Focused RED produced `6 failed` because `ControlWall` had no floating-panel or public focused-serial
+integration. Focused GREEN passed with `46 passed`; the complete UI suite passed with `102 passed`,
+and the complete offscreen suite passed with `399 passed`. Fresh final Ruff, mypy, and diff-check
+evidence is recorded in `docs/WORK_LOG.md`. Reconnect and screenshot backend behavior was not added,
+and Task 4 theme/density polish remains unimplemented.
+
 ## Compact floating phone control - Task 2
 
 The UI now has a reusable `FloatingFocusPanel` primitive for an internal, workspace-bounded phone
@@ -13,8 +35,9 @@ and preserves the controller for reopening. Accessible names cover the panel, dr
 controller, close action, and reconnect action.
 
 All three registered themes style the floating panel and drag header from their semantic palettes.
-Task 2 does not integrate this primitive into `ControlWall`; opening it from compact cards remains
-Task 3 scope. Focused RED failed during collection because `toksobot.ui.floating_panel` was absent.
+At the Task 2 handoff, the primitive was not yet integrated into `ControlWall`; the Task 3 status
+above records that subsequent integration. Focused RED failed during collection because
+`toksobot.ui.floating_panel` was absent.
 Focused GREEN passed with `10 passed`; adjacent floating-panel, preview, and Control Wall tests
 passed with `39 passed`. The complete offscreen suite then passed with `392 passed`. Fresh final
 Ruff, mypy, and diff-check evidence is recorded in `docs/WORK_LOG.md`.
@@ -24,7 +47,8 @@ panel, including a new target with no frame, so stale device pixels and dimensio
 over. The existing focused header uses compact 40 px actions that fit inside the 390 px panel under
 all three real theme styles; Reconnect, Screenshot, and Close retain descriptive accessible names
 and tooltips. The drag header participates in Tab traversal with `StrongFocus`, and every theme
-draws a palette-backed focus border. Control Wall integration remains untouched.
+draws a palette-backed focus border. Those Task 2 primitive changes preceded the Task 3 Control Wall
+integration recorded above.
 
 The final Task 2 fit correction also compacts Back, Home, and Recent to 40 px icon actions while
 preserving exact accessible names and tooltips. Under every registered real theme, the panel's

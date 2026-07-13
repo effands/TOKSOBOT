@@ -1,18 +1,30 @@
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Qt, Signal
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QStackedWidget
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from toksobot.devices.models import AndroidDevice, ConnectionKind, DeviceState
 from toksobot.screens.models import NavigationCommand, NavigationKey, ScreenFrame, ScreenSize
 from toksobot.ui.control_wall import ControlWall, ScreenFleetController
+from toksobot.ui.floating_panel import FloatingFocusPanel
 from toksobot.ui.main_window import MainWindow
 from toksobot.ui.themes import THEMES, ThemeName, build_stylesheet
 
 
 def safe_device(serial: str = "SAFE-1") -> AndroidDevice:
     return AndroidDevice(serial, DeviceState.ONLINE, ConnectionKind.USB, model="Test Phone")
+
+
+def fake_png(width: int = 108, height: int = 192) -> bytes:
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(QColor("#111827"))
+    output = QByteArray()
+    buffer = QBuffer(output)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, "PNG")
+    return bytes(output)
 
 
 def test_devices_page_keeps_table_without_control_wall_switch(qtbot: QtBot) -> None:
@@ -212,15 +224,47 @@ def test_wall_reflows_when_viewport_resizes_after_layout_settles(qtbot: QtBot) -
     assert columns == expected
 
 
-def test_focus_request_opens_large_controller(qtbot: QtBot) -> None:
-    wall = ControlWall()
-    qtbot.addWidget(wall)
-    wall.set_devices([safe_device()])
+def test_card_click_opens_one_internal_panel_without_leaving_dashboard(
+    qtbot: QtBot,
+) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(1080, 680)
+    window.show()
+    window.set_devices([safe_device()])
+    wall = window.dashboard_control_wall
     card = wall.card_for("SAFE-1")
 
-    card.focus_requested.emit()
+    qtbot.mouseClick(card, Qt.MouseButton.LeftButton)
 
-    assert wall.focus_controller.isVisibleTo(wall)
+    assert window.current_page_key == "dashboard"
+    assert wall.floating_panel.isVisibleTo(wall)
+    assert wall.grid_host.isVisibleTo(wall)
+    assert wall.focused_serial == "SAFE-1"
+    assert wall.floating_panel.parentWidget() is wall
+    assert wall.findChildren(FloatingFocusPanel) == [wall.floating_panel]
+    assert wall.findChildren(QStackedWidget) == []
+
+
+def test_clicking_another_card_retargets_panel_and_clears_stale_frame(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.set_devices([safe_device("SAFE-1"), safe_device("SAFE-2")])
+    wall.update_frame(
+        "SAFE-1", ScreenFrame(fake_png(), ScreenSize(108, 192), 1, 1.0)
+    )
+    wall.open_focus("SAFE-1")
+    panel_identity = id(wall.floating_panel)
+    controller_identity = id(wall.floating_panel.controller)
+
+    wall.open_focus("SAFE-2")
+
+    assert id(wall.floating_panel) == panel_identity
+    assert id(wall.floating_panel.controller) == controller_identity
+    assert wall.focused_serial == "SAFE-2"
+    assert wall.floating_panel.controller.screen_surface.content_aspect_ratio is None
 
 
 def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
@@ -234,7 +278,7 @@ def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
     window.dashboard_control_wall.open_focus("SAFE-1")
     QApplication.processEvents()
 
-    controller = window.dashboard_control_wall.focus_controller
+    controller = window.dashboard_control_wall.floating_panel.controller
     screen_rect = controller.screen_surface.geometry()
     controls = (
         controller.reconnect_button,
@@ -249,16 +293,82 @@ def test_focused_preview_does_not_overlap_controls_at_minimum_window_size(
     assert all(not screen_rect.intersects(button.geometry()) for button in controls)
 
 
-def test_frame_updates_card_and_focused_surface(qtbot: QtBot) -> None:
+def test_frame_updates_card_and_only_matching_focused_surface(qtbot: QtBot) -> None:
     wall = ControlWall()
     qtbot.addWidget(wall)
-    wall.set_devices([safe_device()])
+    wall.set_devices([safe_device("SAFE-1"), safe_device("SAFE-2")])
     wall.open_focus("SAFE-1")
-    frame = ScreenFrame(b"not-decoded-here", ScreenSize(108, 192), 1, 1.0)
+    other_frame = ScreenFrame(fake_png(100, 100), ScreenSize(100, 100), 1, 1.0)
+    focused_frame = ScreenFrame(fake_png(108, 192), ScreenSize(108, 192), 2, 2.0)
 
-    wall.update_frame("SAFE-1", frame)
+    wall.update_frame("SAFE-2", other_frame)
 
-    assert wall.latest_frame("SAFE-1") == frame
+    assert wall.latest_frame("SAFE-2") == other_frame
+    assert wall.card_for("SAFE-2").screen_surface.content_aspect_ratio == 1.0
+    assert wall.floating_panel.controller.screen_surface.content_aspect_ratio is None
+
+    wall.update_frame("SAFE-1", focused_frame)
+
+    assert wall.latest_frame("SAFE-1") == focused_frame
+    assert wall.card_for("SAFE-1").screen_surface.content_aspect_ratio == 108 / 192
+    assert (
+        wall.floating_panel.controller.screen_surface.content_aspect_ratio == 108 / 192
+    )
+
+
+def test_focused_command_routes_once_to_selected_serial(qtbot: QtBot) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.set_devices([safe_device("SAFE-1"), safe_device("SAFE-2")])
+    wall.open_focus("SAFE-2")
+    requested = QSignalSpy(wall.command_requested)
+
+    wall.floating_panel.controller.home_button.click()
+
+    assert requested.count() == 1
+    assert requested.at(0) == ["SAFE-2", NavigationCommand(NavigationKey.HOME)]
+
+
+def test_close_focus_hides_panel_keeps_card_and_returns_keyboard_focus(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    wall.resize(1000, 700)
+    wall.set_devices([safe_device()])
+    wall.show()
+    card = wall.card_for("SAFE-1")
+    wall.open_focus("SAFE-1")
+
+    wall.floating_panel.controller.close_button.click()
+    QApplication.processEvents()
+
+    assert wall.focused_serial is None
+    assert wall.floating_panel.isHidden()
+    assert wall.card_count == 1
+    assert wall.card_for("SAFE-1") is card
+    assert card.hasFocus()
+
+
+def test_removing_focused_device_closes_panel_but_other_removal_does_not(
+    qtbot: QtBot,
+) -> None:
+    wall = ControlWall()
+    qtbot.addWidget(wall)
+    first = safe_device("SAFE-1")
+    second = safe_device("SAFE-2")
+    wall.set_devices([first, second])
+    wall.open_focus("SAFE-1")
+
+    wall.set_devices([first])
+
+    assert wall.focused_serial == "SAFE-1"
+    assert not wall.floating_panel.isHidden()
+
+    wall.set_devices([])
+
+    assert wall.focused_serial is None
+    assert wall.floating_panel.isHidden()
 
 
 class FakeSession(QObject):

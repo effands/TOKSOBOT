@@ -141,6 +141,7 @@ class DevicePreviewCard(QFrame):
         self.setObjectName("devicePreviewCard")
         self.setProperty("selected", False)
         self.setAccessibleName(alias)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(110, 210)
         self.setMaximumSize(125, 250)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)

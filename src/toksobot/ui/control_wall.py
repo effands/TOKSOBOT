@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QScrollArea,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -27,7 +26,8 @@ from toksobot.screens.models import (
 )
 from toksobot.screens.protocols import ScreenTransport
 from toksobot.screens.session import AdaptiveRatePolicy
-from toksobot.ui.device_preview import DevicePreviewCard, FocusController
+from toksobot.ui.device_preview import DevicePreviewCard
+from toksobot.ui.floating_panel import FloatingFocusPanel
 from toksobot.ui.screen_worker import ScreenSessionController
 
 
@@ -45,8 +45,6 @@ class ControlWall(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        self.stack = QStackedWidget()
-        layout.addWidget(self.stack)
 
         self.wall_page = QWidget()
         wall_layout = QVBoxLayout(self.wall_page)
@@ -76,17 +74,21 @@ class ControlWall(QWidget):
         self.scroll_area.viewport().installEventFilter(self)
         self.scroll_area.hide()
         wall_layout.addWidget(self.scroll_area, 1)
-        self.stack.addWidget(self.wall_page)
+        layout.addWidget(self.wall_page)
 
-        self.focus_controller = FocusController()
-        self.focus_controller.close_requested.connect(self.close_focus)
-        self.focus_controller.command_requested.connect(self._send_focused_command)
-        self.stack.addWidget(self.focus_controller)
-        self.stack.setCurrentWidget(self.wall_page)
+        self.floating_panel = FloatingFocusPanel(self)
+        self.floating_panel.closed.connect(self.close_focus)
+        self.floating_panel.controller.command_requested.connect(
+            self._send_focused_command
+        )
 
     @property
     def card_count(self) -> int:
         return len(self._cards)
+
+    @property
+    def focused_serial(self) -> str | None:
+        return self._focused_serial
 
     def card_for(self, serial: str) -> DevicePreviewCard:
         return self._cards[serial]
@@ -141,14 +143,16 @@ class ControlWall(QWidget):
             return
         self._focused_serial = serial
         frame = self._frames.get(serial)
-        self.focus_controller.set_device(
-            card.alias_label.text(), frame.png_bytes if frame is not None else None
+        self.floating_panel.open_for(
+            card.accessibleName(), frame.png_bytes if frame is not None else None
         )
-        self.stack.setCurrentWidget(self.focus_controller)
 
     def close_focus(self) -> None:
+        serial = self._focused_serial
         self._focused_serial = None
-        self.stack.setCurrentWidget(self.wall_page)
+        self.floating_panel.hide()
+        if serial is not None and serial in self._cards:
+            self._cards[serial].setFocus(Qt.FocusReason.OtherFocusReason)
 
     def update_frame(self, serial: str, frame: ScreenFrame) -> None:
         card = self._cards.get(serial)
@@ -158,7 +162,7 @@ class ControlWall(QWidget):
         card.set_frame(frame.png_bytes)
         card.set_status("Live")
         if serial == self._focused_serial:
-            self.focus_controller.screen_surface.set_frame(frame.png_bytes)
+            self.floating_panel.controller.screen_surface.set_frame(frame.png_bytes)
 
     def update_status(self, serial: str, message: str, *, error: bool = False) -> None:
         card = self._cards.get(serial)
